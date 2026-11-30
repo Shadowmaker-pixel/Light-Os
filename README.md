@@ -15,15 +15,15 @@ Minimal Arch-based x86_64 distro. systemd, SDDM, and a small graphical installer
 - `packages.x86_64`: live ISO. The official Arch ISO tool set (without `archinstall`) plus the installer session.
 - `airootfs/usr/share/lightos/installed-packages.txt`: what the installer puts on the target system (`base`, `base-devel`, the usual admin, network and filesystem tools, SDDM, Xorg, audio).
 
-## Build
+## Install Light OS
 
-GitHub Actions: Actions tab, "Build ISO", "Run workflow". Builds are manual only. Give a release tag to also publish a release.
+You do not need Arch Linux. Download the Light OS ISO from the Releases page, write it to a USB stick (Rufus, balenaEtcher, `dd`), boot from it and follow the installer.
 
-Locally, on Arch with `archiso` installed:
+## For developers: building the ISO
 
-```
-sudo mkarchiso -v -w /tmp/archiso-work -o out/ .
-```
+The ISO is built by GitHub Actions: Actions tab, "Build ISO", "Run workflow". Builds are manual only. Give a release tag to also publish the ISO as a release.
+
+Building it yourself is optional and needs Arch with `archiso`: `sudo mkarchiso -v -w /tmp/archiso-work -o out/ .`
 
 ## Layout
 
