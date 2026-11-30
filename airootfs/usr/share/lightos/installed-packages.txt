@@ -1,0 +1,96 @@
+# Packages installed onto the target system by lightos-install-backend.
+# One package per line, '#' starts a comment.
+
+# --- Core ---
+base
+base-devel
+linux
+linux-headers
+linux-firmware
+sof-firmware
+intel-ucode
+amd-ucode
+grub
+efibootmgr
+sudo
+
+# --- Network ---
+networkmanager
+wpa_supplicant
+iw
+wireless-regdb
+ethtool
+openssh
+rsync
+wget
+curl
+bind
+inetutils
+traceroute
+nmap
+tcpdump
+reflector
+pacman-contrib
+
+# --- Shell, editors, docs ---
+nano
+vim
+less
+man-db
+man-pages
+which
+bash-completion
+zsh
+tmux
+htop
+mc
+git
+unzip
+zip
+p7zip
+
+# --- Disks and filesystems ---
+parted
+gptfdisk
+dosfstools
+e2fsprogs
+btrfs-progs
+xfsprogs
+f2fs-tools
+exfatprogs
+ntfs-3g
+mtools
+lvm2
+mdadm
+cryptsetup
+smartmontools
+hdparm
+nvme-cli
+zram-generator
+
+# --- Hardware info ---
+pciutils
+usbutils
+dmidecode
+lshw
+lsof
+strace
+
+# --- Login screen, graphics, audio ---
+sddm
+xorg-server
+xorg-xinit
+xorg-xrandr
+xf86-input-libinput
+xf86-video-vesa
+mesa
+ttf-dejavu
+noto-fonts
+terminus-font
+openbox
+xterm
+alsa-utils
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber

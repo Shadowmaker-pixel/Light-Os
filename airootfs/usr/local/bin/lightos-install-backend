@@ -4,13 +4,15 @@
 # lines for the GUI; everything else is log output.
 set -euo pipefail
 
+PKGLIST=/usr/share/lightos/installed-packages.txt
+
 progress() { echo "PROGRESS $1 $2"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "must run as root"
 
 cfg=$(cat)
-get() { jq -r --arg k "$1" '.[$k] // empty' <<<"$cfg"; }
+get() { jq -r --arg k "$1" '.[$k] | if . == null then "" else tostring end' <<<"$cfg"; }
 
 DISK=$(get disk)
 HOST_NAME=$(get hostname)
@@ -20,6 +22,8 @@ TIMEZONE=$(get timezone)
 LOCALE=$(get locale)
 KEYMAP=$(get keymap)
 XKB=$(get xkb)
+FS=$(get fs)
+ZRAM=$(get zram)
 
 # --- validate everything that ends up inside chroot commands ---
 [[ "$DISK" =~ ^/dev/[a-zA-Z0-9]+$ ]] && [ -b "$DISK" ] || die "invalid disk: $DISK"
@@ -30,23 +34,24 @@ XKB=$(get xkb)
 [[ "$LOCALE" =~ ^[A-Za-z_]+\.UTF-8$ ]] || die "invalid locale"
 [[ "$KEYMAP" =~ ^[A-Za-z0-9_-]+$ ]] || die "invalid keymap"
 [[ "$XKB" =~ ^[A-Za-z0-9_-]+$ ]] || die "invalid x11 layout"
+[[ "$FS" =~ ^(ext4|btrfs|xfs)$ ]] || die "invalid filesystem"
+[[ "$ZRAM" =~ ^(true|false)$ ]] || die "invalid zram setting"
 
-PACKAGES=(
-  base linux linux-firmware intel-ucode amd-ucode
-  grub efibootmgr
-  networkmanager sudo nano
-  sddm xorg-server xf86-input-libinput mesa ttf-dejavu
-  openbox xterm
-)
+[ -f "$PKGLIST" ] || die "package list missing: $PKGLIST"
+mapfile -t PACKAGES < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$PKGLIST" | grep -v '^$')
+[ "${#PACKAGES[@]}" -gt 0 ] || die "package list is empty"
 
 if [ -d /sys/firmware/efi/efivars ]; then UEFI=1; else UEFI=0; fi
 
-progress 2 "Preparing disk $DISK"
+progress 1 "Checking internet connection"
+curl -sSf --max-time 10 -o /dev/null https://geo.mirror.pkgbuild.com/ || die "no internet connection"
+
+progress 3 "Preparing disk $DISK"
 umount -R /mnt 2>/dev/null || true
 wipefs -af "$DISK"
 sgdisk --zap-all "$DISK"
 
-progress 5 "Partitioning ($([ $UEFI -eq 1 ] && echo UEFI || echo BIOS))"
+progress 6 "Partitioning ($([ $UEFI -eq 1 ] && echo UEFI || echo BIOS))"
 if [ $UEFI -eq 1 ]; then
   sgdisk -n1:0:+512M -t1:ef00 -c1:ESP -n2:0:0 -t2:8300 -c2:root "$DISK"
 else
@@ -63,9 +68,16 @@ esac
 ESP="${P}1"
 ROOT="${P}2"
 
-progress 10 "Formatting"
-mkfs.ext4 -F -L lightos-root "$ROOT"
-mount "$ROOT" /mnt
+progress 10 "Formatting ($FS)"
+case "$FS" in
+  ext4)  mkfs.ext4 -F -L lightos-root "$ROOT" ;;
+  btrfs) mkfs.btrfs -f -L lightos-root "$ROOT" ;;
+  xfs)   mkfs.xfs -f -L lightos-root "$ROOT" ;;
+esac
+
+MOUNT_OPTS=()
+if [ "$FS" = btrfs ]; then MOUNT_OPTS=(-o compress=zstd); fi
+mount "${MOUNT_OPTS[@]}" "$ROOT" /mnt
 if [ $UEFI -eq 1 ]; then
   mkfs.fat -F32 "$ESP"
   mount --mkdir "$ESP" /mnt/boot
@@ -118,6 +130,8 @@ ID_LIKE=arch
 BUILD_ID=rolling
 OSREL
 
+sed -i 's/^#Color/Color/; s/^#ParallelDownloads.*/ParallelDownloads = 5/' /etc/pacman.conf
+
 useradd -m -G wheel -s /bin/bash "$USERNAME"
 echo "%wheel ALL=(ALL:ALL) ALL" > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
@@ -125,6 +139,14 @@ passwd -l root
 EOF
 # password goes in via stdin so it never shows up in a process list
 echo "$USERNAME:$PASSWORD" | arch-chroot /mnt chpasswd
+
+if [ "$ZRAM" = "true" ]; then
+  cat > /mnt/etc/systemd/zram-generator.conf <<'ZRAMCONF'
+[zram0]
+zram-size = ram / 2
+compression-algorithm = zstd
+ZRAMCONF
+fi
 
 progress 85 "Installing bootloader"
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Light OS"/' /mnt/etc/default/grub
@@ -136,7 +158,7 @@ fi
 arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
 
 progress 95 "Enabling services"
-arch-chroot /mnt systemctl enable sddm.service NetworkManager.service
+arch-chroot /mnt systemctl enable sddm.service NetworkManager.service systemd-timesyncd.service fstrim.timer
 
 progress 98 "Finishing"
 sync

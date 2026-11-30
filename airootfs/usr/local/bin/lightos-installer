@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Light OS Installer - minimal graphical installer (PyQt6)."""
 import json
+import re
+import socket
 import subprocess
 import sys
 from zoneinfo import available_timezones
 
-from PyQt6.QtCore import Qt, QProcess
+from PyQt6.QtCore import QProcess
+from PyQt6.QtGui import QCursor
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QStackedWidget,
@@ -13,6 +17,8 @@ from PyQt6.QtWidgets import (
 )
 
 BACKEND = "/usr/local/bin/lightos-install-backend"
+MIRROR_HOST = "geo.mirror.pkgbuild.com"
+
 # (label, console keymap, X11 layout)
 KEYMAPS = [
     ("English (US)", "us", "us"),
@@ -20,6 +26,93 @@ KEYMAPS = [
     ("Deutsch (Schweiz)", "sg-latin1", "ch"),
 ]
 LOCALES = ["en_US.UTF-8", "de_DE.UTF-8", "de_CH.UTF-8"]
+FILESYSTEMS = ["ext4", "btrfs", "xfs"]
+LANGS = [("English", "en"), ("Deutsch", "de")]
+
+# page indexes
+P_WELCOME, P_NET, P_DISK, P_SYS, P_USER, P_SUM, P_INSTALL = range(7)
+
+TEXT = {
+    "en": {
+        "welcome": "Welcome",
+        "welcome_text": "This installer sets up Light OS on one of your disks. It only takes a few steps.",
+        "language": "Language",
+        "back": "Back", "next": "Next", "install": "Install", "reboot": "Reboot",
+        "net_title": "Network",
+        "net_text": "Light OS is downloaded while installing, so an internet connection is required. "
+                    "Wired connections work automatically.",
+        "online": "Connected to the internet", "offline": "Not connected",
+        "wifi": "Wi-Fi network", "wifi_pass": "Wi-Fi password (leave empty for open networks)",
+        "wifi_scan": "Scan again", "wifi_connect": "Connect",
+        "wifi_none": "No Wi-Fi networks found", "wifi_secured": "secured", "wifi_open": "open",
+        "wifi_failed": "Could not connect to the network.",
+        "net_need": "Please connect to the internet first.",
+        "disk_title": "Choose a disk",
+        "disk_warn": "The whole disk will be erased. All data on it is lost.",
+        "disk_confirm": "I understand, erase this disk",
+        "fs": "Filesystem", "zram": "Compressed swap in RAM (zram)",
+        "no_disk": "No installable disk found.",
+        "need_confirm": "Please confirm that the disk may be erased.",
+        "sys_title": "System", "hostname": "Hostname", "timezone": "Timezone",
+        "locale": "System language", "keyboard": "Keyboard",
+        "bad_host": "Invalid hostname (letters, digits and dashes only).",
+        "user_title": "Your account", "username": "Username", "password": "Password",
+        "password2": "Repeat password",
+        "root_note": "The root account is locked; your user can use sudo.",
+        "bad_user": "Username must be lowercase letters, digits, _ or -.",
+        "need_pw": "Please enter a password.", "pw_mismatch": "The passwords do not match.",
+        "sum_title": "Ready to install",
+        "sum_warn": "Clicking Install erases the disk and starts the installation.",
+        "sum_disk": "Disk", "sum_fs": "Filesystem", "sum_zram": "zram swap",
+        "sum_host": "Hostname", "sum_tz": "Timezone", "sum_locale": "Language",
+        "sum_kb": "Keyboard", "sum_user": "User", "yes": "yes", "no": "no",
+        "inst_title": "Installing...", "starting": "Starting",
+        "done_title": "Installation complete",
+        "done_text": "Remove the install medium, then reboot.",
+        "fail_title": "Installation failed",
+        "fail_text": "The installer exited with code {code}. See the log below, or go back and try again.",
+    },
+    "de": {
+        "welcome": "Willkommen",
+        "welcome_text": "Dieser Installer richtet Light OS auf einer deiner Festplatten ein. "
+                        "Es sind nur wenige Schritte.",
+        "language": "Sprache",
+        "back": "Zurück", "next": "Weiter", "install": "Installieren", "reboot": "Neustart",
+        "net_title": "Netzwerk",
+        "net_text": "Light OS wird während der Installation heruntergeladen, deshalb ist eine "
+                    "Internetverbindung nötig. Kabelverbindungen funktionieren automatisch.",
+        "online": "Mit dem Internet verbunden", "offline": "Nicht verbunden",
+        "wifi": "WLAN-Netzwerk", "wifi_pass": "WLAN-Passwort (bei offenen Netzen leer lassen)",
+        "wifi_scan": "Neu suchen", "wifi_connect": "Verbinden",
+        "wifi_none": "Keine WLAN-Netzwerke gefunden", "wifi_secured": "gesichert", "wifi_open": "offen",
+        "wifi_failed": "Verbindung zum Netzwerk fehlgeschlagen.",
+        "net_need": "Bitte zuerst mit dem Internet verbinden.",
+        "disk_title": "Festplatte wählen",
+        "disk_warn": "Die ganze Festplatte wird gelöscht. Alle Daten darauf gehen verloren.",
+        "disk_confirm": "Verstanden, diese Festplatte löschen",
+        "fs": "Dateisystem", "zram": "Komprimierter Swap im RAM (zram)",
+        "no_disk": "Keine installierbare Festplatte gefunden.",
+        "need_confirm": "Bitte bestätige, dass die Festplatte gelöscht werden darf.",
+        "sys_title": "System", "hostname": "Rechnername", "timezone": "Zeitzone",
+        "locale": "Systemsprache", "keyboard": "Tastatur",
+        "bad_host": "Ungültiger Rechnername (nur Buchstaben, Ziffern und Bindestriche).",
+        "user_title": "Dein Konto", "username": "Benutzername", "password": "Passwort",
+        "password2": "Passwort wiederholen",
+        "root_note": "Das Root-Konto ist gesperrt; dein Benutzer kann sudo verwenden.",
+        "bad_user": "Benutzername: nur Kleinbuchstaben, Ziffern, _ oder -.",
+        "need_pw": "Bitte ein Passwort eingeben.", "pw_mismatch": "Die Passwörter stimmen nicht überein.",
+        "sum_title": "Bereit zur Installation",
+        "sum_warn": "Mit Installieren wird die Festplatte gelöscht und die Installation startet.",
+        "sum_disk": "Festplatte", "sum_fs": "Dateisystem", "sum_zram": "zram-Swap",
+        "sum_host": "Rechnername", "sum_tz": "Zeitzone", "sum_locale": "Sprache",
+        "sum_kb": "Tastatur", "sum_user": "Benutzer", "yes": "ja", "no": "nein",
+        "inst_title": "Installiere...", "starting": "Starte",
+        "done_title": "Installation abgeschlossen",
+        "done_text": "Installationsmedium entfernen und neu starten.",
+        "fail_title": "Installation fehlgeschlagen",
+        "fail_text": "Der Installer wurde mit Code {code} beendet. Siehe Log unten oder geh zurück und versuch es erneut.",
+    },
+}
 
 STYLE = """
 * { font-family: 'DejaVu Sans'; font-size: 15px; color: #e6e8ee; }
@@ -31,6 +124,7 @@ QLabel#muted { color: #8b90a0; }
 QLineEdit, QComboBox, QPlainTextEdit {
     background: #181b22; border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px;
 }
+QComboBox QAbstractItemView { background: #181b22; selection-background-color: #2c3347; }
 QPushButton {
     background: #232836; border: none; border-radius: 8px; padding: 10px 24px;
 }
@@ -44,24 +138,44 @@ QProgressBar::chunk { background: #4d7cff; border-radius: 8px; }
 """
 
 
-def run(cmd):
-    return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+def run(cmd, timeout=30):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def out_of(cmd, timeout=30):
+    r = run(cmd, timeout)
+    return r.stdout.strip() if r else ""
+
+
+def is_online():
+    try:
+        socket.create_connection((MIRROR_HOST, 443), 4).close()
+        return True
+    except OSError:
+        return False
 
 
 def live_medium_disk():
-    """Return /dev/xxx of the disk the live ISO runs from, so we never offer it."""
-    src = run(["findmnt", "-no", "SOURCE", "/run/archiso/bootmnt"])
+    """/dev/xxx of the disk the live ISO runs from, so we never offer it."""
+    src = out_of(["findmnt", "-no", "SOURCE", "/run/archiso/bootmnt"])
     if not src:
         return None
-    parent = run(["lsblk", "-no", "PKNAME", src])
+    parent = out_of(["lsblk", "-no", "PKNAME", src])
     return "/dev/" + parent if parent else src
 
 
 def list_disks():
     skip = live_medium_disk()
-    out = run(["lsblk", "-J", "-d", "-b", "-o", "NAME,SIZE,MODEL,TYPE"])
+    raw = out_of(["lsblk", "-J", "-d", "-b", "-o", "NAME,SIZE,MODEL,TYPE"])
     disks = []
-    for d in json.loads(out or "{}").get("blockdevices", []):
+    try:
+        devices = json.loads(raw or "{}").get("blockdevices", [])
+    except ValueError:
+        devices = []
+    for d in devices:
         dev = "/dev/" + d["name"]
         if d.get("type") != "disk" or dev == skip:
             continue
@@ -69,6 +183,12 @@ def list_disks():
         model = (d.get("model") or "Disk").strip()
         disks.append((dev, f"{dev}  -  {model}  -  {size_gb:.0f} GB"))
     return disks
+
+
+def split_nmcli(line):
+    """nmcli -t escapes ':' and '\\' inside fields."""
+    parts = re.split(r"(?<!\\):", line)
+    return [p.replace("\\:", ":").replace("\\\\", "\\") for p in parts]
 
 
 def label(text, name=None):
@@ -84,10 +204,12 @@ class Installer(QWidget):
         super().__init__()
         self.setObjectName("root")
         self.setWindowTitle("Light OS Installer")
+        self.lang = "en"
         self.buf = ""
         self.proc = None
         self.installing = False
         self.done = False
+        self.failed = False
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(80, 50, 80, 40)
@@ -96,14 +218,11 @@ class Installer(QWidget):
         self.stack = QStackedWidget()
         outer.addWidget(self.stack, 1)
         self.stack.addWidget(self.page_welcome())
-        self.stack.addWidget(self.page_disk())
-        self.stack.addWidget(self.page_system())
-        self.stack.addWidget(self.page_user())
-        self.stack.addWidget(self.page_install())
+        self.build_pages()
 
         nav = QHBoxLayout()
-        self.btn_back = QPushButton("Back")
-        self.btn_next = QPushButton("Next")
+        self.btn_back = QPushButton()
+        self.btn_next = QPushButton()
         self.btn_next.setObjectName("primary")
         self.btn_back.clicked.connect(self.back)
         self.btn_next.clicked.connect(self.next)
@@ -113,26 +232,132 @@ class Installer(QWidget):
         outer.addLayout(nav)
         self.update_nav()
 
+    def tr(self, key, **kw):
+        s = TEXT[self.lang][key]
+        return s.format(**kw) if kw else s
+
     # ---------- pages ----------
+    def build_pages(self):
+        while self.stack.count() > 1:
+            w = self.stack.widget(1)
+            self.stack.removeWidget(w)
+            w.deleteLater()
+        for make in (self.page_net, self.page_disk, self.page_system,
+                     self.page_user, self.page_summary, self.page_install):
+            self.stack.addWidget(make())
+
+    def set_lang(self):
+        lang = self.lang_box.currentData()
+        if lang == self.lang:
+            return
+        self.lang = lang
+        self.welcome_h.setText(self.tr("welcome"))
+        self.welcome_p.setText(self.tr("welcome_text"))
+        self.welcome_l.setText(self.tr("language"))
+        self.build_pages()
+        self.update_nav()
+
     def page_welcome(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.addWidget(label("Welcome", "h2"))
-        v.addWidget(label("This installer sets up Light OS on one of your disks. "
-                          "It only takes a few steps.", "muted"))
+        self.welcome_h = label(self.tr("welcome"), "h2")
+        self.welcome_p = label(self.tr("welcome_text"), "muted")
+        self.welcome_l = label(self.tr("language"), "muted")
+        self.lang_box = QComboBox()
+        for name, code in LANGS:
+            self.lang_box.addItem(name, code)
+        self.lang_box.currentIndexChanged.connect(self.set_lang)
+        for x in (self.welcome_h, self.welcome_p, self.welcome_l, self.lang_box):
+            v.addWidget(x)
         v.addStretch(1)
         return w
+
+    def page_net(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(label(self.tr("net_title"), "h2"))
+        self.net_status = label("")
+        v.addWidget(self.net_status)
+        v.addWidget(label(self.tr("net_text"), "muted"))
+        v.addWidget(label(self.tr("wifi"), "muted"))
+        row = QHBoxLayout()
+        self.wifi_box = QComboBox()
+        btn_scan = QPushButton(self.tr("wifi_scan"))
+        btn_scan.clicked.connect(lambda: self.scan_wifi(True))
+        row.addWidget(self.wifi_box, 1)
+        row.addWidget(btn_scan)
+        v.addLayout(row)
+        self.wifi_pass = QLineEdit()
+        self.wifi_pass.setEchoMode(QLineEdit.EchoMode.Password)
+        self.wifi_pass.setPlaceholderText(self.tr("wifi_pass"))
+        v.addWidget(self.wifi_pass)
+        btn_connect = QPushButton(self.tr("wifi_connect"))
+        btn_connect.clicked.connect(self.connect_wifi)
+        v.addWidget(btn_connect)
+        v.addStretch(1)
+        self.refresh_net()
+        self.scan_wifi(False)
+        return w
+
+    def refresh_net(self):
+        if is_online():
+            self.net_status.setText(f"<span style='color:#7ee787'>&#9679; {self.tr('online')}</span>")
+            return True
+        self.net_status.setText(f"<span style='color:#ff7b72'>&#9679; {self.tr('offline')}</span>")
+        return False
+
+    def scan_wifi(self, rescan):
+        self.wifi_box.clear()
+        r = run(["sudo", "-n", "nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY", "dev", "wifi", "list",
+                 "--rescan", "yes" if rescan else "auto"], timeout=40)
+        best = {}
+        for line in (r.stdout.splitlines() if r else []):
+            parts = split_nmcli(line)
+            if len(parts) < 3 or not parts[0]:
+                continue
+            ssid, signal, sec = parts[0], int(parts[1] or 0), parts[2]
+            if ssid not in best or signal > best[ssid][0]:
+                best[ssid] = (signal, sec)
+        for ssid, (signal, sec) in sorted(best.items(), key=lambda kv: -kv[1][0]):
+            kind = self.tr("wifi_secured") if sec.strip() else self.tr("wifi_open")
+            self.wifi_box.addItem(f"{ssid}   ({signal}%, {kind})", ssid)
+        if not best:
+            self.wifi_box.addItem(self.tr("wifi_none"), None)
+
+    def connect_wifi(self):
+        ssid = self.wifi_box.currentData()
+        if not ssid:
+            return
+        cmd = ["sudo", "-n", "nmcli", "dev", "wifi", "connect", ssid]
+        if self.wifi_pass.text():
+            cmd += ["password", self.wifi_pass.text()]
+        QApplication.setOverrideCursor(QCursor(Qt.CursorShape.WaitCursor))
+        try:
+            r = run(cmd, timeout=60)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not self.refresh_net():
+            detail = (r.stderr.strip() if r else "")
+            QMessageBox.warning(self, "Light OS Installer",
+                                self.tr("wifi_failed") + ("\n\n" + detail if detail else ""))
 
     def page_disk(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.addWidget(label("Choose a disk", "h2"))
+        v.addWidget(label(self.tr("disk_title"), "h2"))
         self.disk_box = QComboBox()
         for dev, text in list_disks():
             self.disk_box.addItem(text, dev)
         v.addWidget(self.disk_box)
-        v.addWidget(label("The whole disk will be erased. All data on it is lost.", "warn"))
-        self.confirm = QCheckBox("I understand, erase this disk")
+        v.addWidget(label(self.tr("fs"), "muted"))
+        self.fs_box = QComboBox()
+        self.fs_box.addItems(FILESYSTEMS)
+        v.addWidget(self.fs_box)
+        self.zram = QCheckBox(self.tr("zram"))
+        self.zram.setChecked(True)
+        v.addWidget(self.zram)
+        v.addWidget(label(self.tr("disk_warn"), "warn"))
+        self.confirm = QCheckBox(self.tr("disk_confirm"))
         v.addWidget(self.confirm)
         v.addStretch(1)
         return w
@@ -140,20 +365,24 @@ class Installer(QWidget):
     def page_system(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.addWidget(label("System", "h2"))
+        v.addWidget(label(self.tr("sys_title"), "h2"))
+        de = self.lang == "de"
         self.hostname = QLineEdit("lightos")
         self.tz_box = QComboBox()
         zones = sorted(available_timezones())
         self.tz_box.addItems(zones)
-        self.tz_box.setCurrentText("Europe/Zurich" if "Europe/Zurich" in zones else "UTC")
+        default_tz = "Europe/Zurich" if de and "Europe/Zurich" in zones else "UTC"
+        self.tz_box.setCurrentText(default_tz)
         self.locale_box = QComboBox()
         self.locale_box.addItems(LOCALES)
+        self.locale_box.setCurrentText("de_DE.UTF-8" if de else "en_US.UTF-8")
         self.keymap_box = QComboBox()
         for lbl, _, _ in KEYMAPS:
             self.keymap_box.addItem(lbl)
-        for text, widget in (("Hostname", self.hostname), ("Timezone", self.tz_box),
-                             ("Language", self.locale_box), ("Keyboard", self.keymap_box)):
-            v.addWidget(label(text, "muted"))
+        self.keymap_box.setCurrentIndex(1 if de else 0)
+        for key, widget in (("hostname", self.hostname), ("timezone", self.tz_box),
+                            ("locale", self.locale_box), ("keyboard", self.keymap_box)):
+            v.addWidget(label(self.tr(key), "muted"))
             v.addWidget(widget)
         v.addStretch(1)
         return w
@@ -161,26 +390,47 @@ class Installer(QWidget):
     def page_user(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.addWidget(label("Your account", "h2"))
+        v.addWidget(label(self.tr("user_title"), "h2"))
         self.username = QLineEdit()
         self.password = QLineEdit()
         self.password2 = QLineEdit()
         for e in (self.password, self.password2):
             e.setEchoMode(QLineEdit.EchoMode.Password)
-        for text, widget in (("Username", self.username), ("Password", self.password),
-                             ("Repeat password", self.password2)):
-            v.addWidget(label(text, "muted"))
+        for key, widget in (("username", self.username), ("password", self.password),
+                            ("password2", self.password2)):
+            v.addWidget(label(self.tr(key), "muted"))
             v.addWidget(widget)
-        v.addWidget(label("The root account is locked; your user can use sudo.", "muted"))
+        v.addWidget(label(self.tr("root_note"), "muted"))
         v.addStretch(1)
         return w
+
+    def page_summary(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(label(self.tr("sum_title"), "h2"))
+        self.sum_text = label("")
+        v.addWidget(self.sum_text)
+        v.addWidget(label(self.tr("sum_warn"), "warn"))
+        v.addStretch(1)
+        return w
+
+    def update_summary(self):
+        c = self.config()
+        yn = self.tr("yes") if c["zram"] else self.tr("no")
+        rows = [
+            ("sum_disk", self.disk_box.currentText()), ("sum_fs", c["fs"]),
+            ("sum_zram", yn), ("sum_host", c["hostname"]), ("sum_tz", c["timezone"]),
+            ("sum_locale", c["locale"]), ("sum_kb", self.keymap_box.currentText()),
+            ("sum_user", c["username"]),
+        ]
+        self.sum_text.setText("\n".join(f"{self.tr(k)}: {val}" for k, val in rows))
 
     def page_install(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        self.install_title = label("Installing...", "h2")
+        self.install_title = label(self.tr("inst_title"), "h2")
         v.addWidget(self.install_title)
-        self.status = label("Starting", "muted")
+        self.status = label(self.tr("starting"), "muted")
         v.addWidget(self.status)
         self.bar = QProgressBar()
         self.bar.setRange(0, 100)
@@ -193,24 +443,26 @@ class Installer(QWidget):
     # ---------- navigation ----------
     def update_nav(self):
         i = self.stack.currentIndex()
-        last = self.stack.count() - 1
-        self.btn_back.setVisible(0 < i < last)
-        if i == last:
+        self.btn_back.setText(self.tr("back"))
+        self.btn_back.setVisible(P_WELCOME < i < P_INSTALL)
+        self.btn_next.setEnabled(True)
+        if i == P_INSTALL:
+            self.btn_back.setVisible(self.failed)
+            self.btn_next.setText(self.tr("reboot"))
             self.btn_next.setEnabled(self.done)
-            self.btn_next.setText("Reboot")
-            self.btn_back.setVisible(False)
+        elif i == P_SUM:
+            self.btn_next.setText(self.tr("install"))
         else:
-            self.btn_next.setEnabled(True)
-            self.btn_next.setText("Install" if i == last - 1 else "Next")
+            self.btn_next.setText(self.tr("next"))
 
     def back(self):
+        self.failed = False
         self.stack.setCurrentIndex(self.stack.currentIndex() - 1)
         self.update_nav()
 
     def next(self):
         i = self.stack.currentIndex()
-        last = self.stack.count() - 1
-        if i == last:
+        if i == P_INSTALL:
             subprocess.Popen(["sudo", "-n", "systemctl", "reboot"])
             return
         err = self.validate(i)
@@ -218,28 +470,31 @@ class Installer(QWidget):
             QMessageBox.warning(self, "Light OS Installer", err)
             return
         self.stack.setCurrentIndex(i + 1)
+        if i + 1 == P_SUM:
+            self.update_summary()
         self.update_nav()
-        if i + 1 == last:
+        if i + 1 == P_INSTALL:
             self.start_install()
 
     def validate(self, page):
-        if page == 1:
+        if page == P_NET:
+            if not self.refresh_net():
+                return self.tr("net_need")
+        elif page == P_DISK:
             if self.disk_box.count() == 0:
-                return "No installable disk found."
+                return self.tr("no_disk")
             if not self.confirm.isChecked():
-                return "Please confirm that the disk may be erased."
-        elif page == 2:
-            import re
+                return self.tr("need_confirm")
+        elif page == P_SYS:
             if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", self.hostname.text()):
-                return "Invalid hostname (letters, digits and dashes only)."
-        elif page == 3:
-            import re
+                return self.tr("bad_host")
+        elif page == P_USER:
             if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", self.username.text()):
-                return "Username must be lowercase letters, digits, _ or -."
+                return self.tr("bad_user")
             if not self.password.text():
-                return "Please enter a password."
+                return self.tr("need_pw")
             if self.password.text() != self.password2.text():
-                return "The passwords do not match."
+                return self.tr("pw_mismatch")
         return None
 
     # ---------- install ----------
@@ -247,6 +502,8 @@ class Installer(QWidget):
         _, keymap, xkb = KEYMAPS[self.keymap_box.currentIndex()]
         return {
             "disk": self.disk_box.currentData(),
+            "fs": self.fs_box.currentText(),
+            "zram": self.zram.isChecked(),
             "hostname": self.hostname.text(),
             "timezone": self.tz_box.currentText(),
             "locale": self.locale_box.currentText(),
@@ -258,7 +515,13 @@ class Installer(QWidget):
 
     def start_install(self):
         self.installing = True
-        self.btn_next.setEnabled(False)
+        self.done = False
+        self.failed = False
+        self.buf = ""
+        self.log.clear()
+        self.bar.setValue(0)
+        self.install_title.setText(self.tr("inst_title"))
+        self.status.setText(self.tr("starting"))
         payload = json.dumps(self.config()).encode()
         self.proc = QProcess(self)
         self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
@@ -271,6 +534,7 @@ class Installer(QWidget):
 
         self.proc.started.connect(feed)
         self.proc.start("sudo", ["-n", BACKEND])
+        self.update_nav()
 
     def on_output(self):
         self.buf += bytes(self.proc.readAllStandardOutput()).decode(errors="replace")
@@ -286,13 +550,17 @@ class Installer(QWidget):
 
     def on_finished(self, code, _status):
         self.installing = False
+        if self.buf:
+            self.log.appendPlainText(self.buf)
+            self.buf = ""
         if code == 0:
             self.done = True
-            self.install_title.setText("Installation complete")
-            self.status.setText("Remove the install medium, then reboot.")
+            self.install_title.setText(self.tr("done_title"))
+            self.status.setText(self.tr("done_text"))
         else:
-            self.install_title.setText("Installation failed")
-            self.status.setText(f"The installer exited with code {code}. See the log below.")
+            self.failed = True
+            self.install_title.setText(self.tr("fail_title"))
+            self.status.setText(self.tr("fail_text", code=code))
         self.update_nav()
 
     def closeEvent(self, event):
