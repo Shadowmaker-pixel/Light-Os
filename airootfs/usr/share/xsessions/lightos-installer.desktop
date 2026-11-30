@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Light OS Installer
+Comment=Graphical installer for Light OS
+Exec=/usr/local/bin/lightos-installer-session
+Type=Application

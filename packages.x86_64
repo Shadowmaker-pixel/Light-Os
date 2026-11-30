@@ -1,0 +1,33 @@
+# --- Base system / live medium ---
+base
+linux
+linux-firmware
+intel-ucode
+amd-ucode
+mkinitcpio
+mkinitcpio-archiso
+syslinux
+sudo
+nano
+
+# --- Installer tooling ---
+arch-install-scripts
+gptfdisk
+parted
+dosfstools
+e2fsprogs
+util-linux
+jq
+python
+python-pyqt6
+
+# --- Network (live + installed) ---
+networkmanager
+
+# --- Graphics / login screen ---
+sddm
+xorg-server
+xf86-input-libinput
+xf86-video-vesa
+mesa
+ttf-dejavu

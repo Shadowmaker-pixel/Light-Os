@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Light OS install backend.
+# Reads a JSON config on stdin, must run as root. Prints "PROGRESS <pct> <text>"
+# lines for the GUI; everything else is log output.
+set -euo pipefail
+
+progress() { echo "PROGRESS $1 $2"; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "must run as root"
+
+cfg=$(cat)
+get() { jq -r --arg k "$1" '.[$k] // empty' <<<"$cfg"; }
+
+DISK=$(get disk)
+HOST_NAME=$(get hostname)
+USERNAME=$(get username)
+PASSWORD=$(get password)
+TIMEZONE=$(get timezone)
+LOCALE=$(get locale)
+KEYMAP=$(get keymap)
+XKB=$(get xkb)
+
+# --- validate everything that ends up inside chroot commands ---
+[[ "$DISK" =~ ^/dev/[a-zA-Z0-9]+$ ]] && [ -b "$DISK" ] || die "invalid disk: $DISK"
+[[ "$HOST_NAME" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || die "invalid hostname"
+[[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "invalid username"
+[ -n "$PASSWORD" ] || die "empty password"
+[[ "$TIMEZONE" =~ ^[A-Za-z0-9_+/-]+$ ]] && [ -f "/usr/share/zoneinfo/$TIMEZONE" ] || die "invalid timezone"
+[[ "$LOCALE" =~ ^[A-Za-z_]+\.UTF-8$ ]] || die "invalid locale"
+[[ "$KEYMAP" =~ ^[A-Za-z0-9_-]+$ ]] || die "invalid keymap"
+[[ "$XKB" =~ ^[A-Za-z0-9_-]+$ ]] || die "invalid x11 layout"
+
+PACKAGES=(
+  base linux linux-firmware intel-ucode amd-ucode
+  grub efibootmgr
+  networkmanager sudo nano
+  sddm xorg-server xf86-input-libinput mesa ttf-dejavu
+  openbox xterm
+)
+
+if [ -d /sys/firmware/efi/efivars ]; then UEFI=1; else UEFI=0; fi
+
+progress 2 "Preparing disk $DISK"
+umount -R /mnt 2>/dev/null || true
+wipefs -af "$DISK"
+sgdisk --zap-all "$DISK"
+
+progress 5 "Partitioning ($([ $UEFI -eq 1 ] && echo UEFI || echo BIOS))"
+if [ $UEFI -eq 1 ]; then
+  sgdisk -n1:0:+512M -t1:ef00 -c1:ESP -n2:0:0 -t2:8300 -c2:root "$DISK"
+else
+  sgdisk -n1:0:+1M -t1:ef02 -c1:biosboot -n2:0:0 -t2:8300 -c2:root "$DISK"
+fi
+partprobe "$DISK" || true
+udevadm settle
+sleep 1
+
+case "$DISK" in
+  *[0-9]) P="${DISK}p" ;;
+  *)      P="$DISK" ;;
+esac
+ESP="${P}1"
+ROOT="${P}2"
+
+progress 10 "Formatting"
+mkfs.ext4 -F -L lightos-root "$ROOT"
+mount "$ROOT" /mnt
+if [ $UEFI -eq 1 ]; then
+  mkfs.fat -F32 "$ESP"
+  mount --mkdir "$ESP" /mnt/boot
+fi
+
+progress 15 "Installing system packages (this takes a while)"
+pacstrap -K /mnt "${PACKAGES[@]}"
+
+progress 70 "Generating fstab"
+genfstab -U /mnt >> /mnt/etc/fstab
+
+progress 75 "Configuring system"
+arch-chroot /mnt /bin/bash -e <<EOF
+ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
+hwclock --systohc || true
+
+sed -i "s/^#\\($LOCALE UTF-8\\)/\\1/" /etc/locale.gen
+grep -q "^$LOCALE UTF-8" /etc/locale.gen || echo "$LOCALE UTF-8" >> /etc/locale.gen
+locale-gen
+echo "LANG=$LOCALE" > /etc/locale.conf
+echo "KEYMAP=$KEYMAP" > /etc/vconsole.conf
+
+echo "$HOST_NAME" > /etc/hostname
+cat > /etc/hosts <<HOSTS
+127.0.0.1 localhost
+::1       localhost
+127.0.1.1 $HOST_NAME
+HOSTS
+
+mkdir -p /etc/X11/xorg.conf.d
+cat > /etc/X11/xorg.conf.d/00-keyboard.conf <<XKBCONF
+Section "InputClass"
+    Identifier "keyboard"
+    MatchIsKeyboard "on"
+    Option "XkbLayout" "$XKB"
+EndSection
+XKBCONF
+
+mkdir -p /etc/sddm.conf.d
+cat > /etc/sddm.conf.d/10-lightos.conf <<SDDMCONF
+[General]
+DisplayServer=x11
+SDDMCONF
+
+cat > /etc/os-release <<OSREL
+NAME="Light OS"
+PRETTY_NAME="Light OS"
+ID=lightos
+ID_LIKE=arch
+BUILD_ID=rolling
+OSREL
+
+useradd -m -G wheel -s /bin/bash "$USERNAME"
+echo "%wheel ALL=(ALL:ALL) ALL" > /etc/sudoers.d/10-wheel
+chmod 440 /etc/sudoers.d/10-wheel
+passwd -l root
+EOF
+# password goes in via stdin so it never shows up in a process list
+echo "$USERNAME:$PASSWORD" | arch-chroot /mnt chpasswd
+
+progress 85 "Installing bootloader"
+sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Light OS"/' /mnt/etc/default/grub
+if [ $UEFI -eq 1 ]; then
+  arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=LightOS --removable
+else
+  arch-chroot /mnt grub-install --target=i386-pc "$DISK"
+fi
+arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
+
+progress 95 "Enabling services"
+arch-chroot /mnt systemctl enable sddm.service NetworkManager.service
+
+progress 98 "Finishing"
+sync
+umount -R /mnt
+progress 100 "Done"

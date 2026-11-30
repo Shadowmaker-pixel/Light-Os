@@ -1,0 +1,4 @@
+#!/bin/sh
+# Minimal X session: no desktop, no window manager, just the installer window.
+xsetroot -solid "#0f1115" 2>/dev/null || true
+exec /usr/local/bin/lightos-installer
