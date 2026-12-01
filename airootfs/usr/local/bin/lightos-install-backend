@@ -26,6 +26,7 @@ FS=$(get fs)
 ZRAM=$(get zram)
 FULLNAME=$(get fullname)
 WM=$(get wm)
+DE=$(get de)
 
 # --- validate everything that ends up inside chroot commands ---
 [[ "$DISK" =~ ^/dev/[a-zA-Z0-9]+$ ]] && [ -b "$DISK" ] || die "invalid disk: $DISK"
@@ -40,8 +41,18 @@ WM=$(get wm)
 [[ "$ZRAM" =~ ^(true|false)$ ]] || die "invalid zram setting"
 [[ "$FULLNAME" =~ ^[^[:cntrl:]:]{0,64}$ ]] || die "invalid full name"
 
-# window manager -> extra packages (terminal + launcher so it is usable out of the box)
+# desktop environment (mandatory) -> packages + the session name SDDM should preselect
+case "$DE" in
+  kde)      DE_PKGS=(plasma-meta konsole dolphin kate sddm-kcm); SESSION_NAME=plasma ;;
+  gnome)    DE_PKGS=(gnome); SESSION_NAME=gnome ;;
+  xfce)     DE_PKGS=(xfce4 xfce4-goodies network-manager-applet); SESSION_NAME=xfce ;;
+  cinnamon) DE_PKGS=(cinnamon gnome-terminal network-manager-applet); SESSION_NAME=cinnamon ;;
+  *)        die "invalid desktop environment: $DE" ;;
+esac
+
+# optional extra window manager -> packages (terminal + launcher so it is usable out of the box)
 case "$WM" in
+  none)     WM_PKGS=() ;;
   hyprland) WM_PKGS=(hyprland kitty wofi) ;;
   sway)     WM_PKGS=(sway foot wmenu) ;;
   i3)       WM_PKGS=(i3-wm i3status dmenu) ;;
@@ -53,7 +64,7 @@ esac
 [ -f "$PKGLIST" ] || die "package list missing: $PKGLIST"
 mapfile -t PACKAGES < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$PKGLIST" | grep -v '^$')
 [ "${#PACKAGES[@]}" -gt 0 ] || die "package list is empty"
-PACKAGES+=("${WM_PKGS[@]}")
+PACKAGES+=("${DE_PKGS[@]}" "${WM_PKGS[@]}")
 
 if [ -d /sys/firmware/efi/efivars ]; then UEFI=1; else UEFI=0; fi
 
@@ -151,8 +162,18 @@ echo "%wheel ALL=(ALL:ALL) ALL" > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
 passwd -l root
 
+# preselect the chosen desktop environment's session in SDDM
+sess=""
+for f in /usr/share/wayland-sessions/$SESSION_NAME.desktop /usr/share/xsessions/$SESSION_NAME.desktop; do
+  if [ -f "\$f" ]; then sess="\$f"; break; fi
+done
+if [ -n "\$sess" ]; then
+  mkdir -p /var/lib/sddm
+  printf '[Last]\nSession=%s\n' "\$sess" > /var/lib/sddm/state.conf
+fi
+
 if [ "$WM" = bspwm ]; then
-  su - "$USERNAME" -c 'install -Dm755 /usr/share/doc/bspwm/examples/bspwmrc ~/.config/bspwm/bspwmrc && install -Dm644 /usr/share/doc/bspwm/examples/sxhkdrc ~/.config/sxhkd/sxhkdrc && sed -i s/urxvt/xterm/g ~/.config/sxhkd/sxhkdrc'
+  su -"$USERNAME" -c 'install -Dm755 /usr/share/doc/bspwm/examples/bspwmrc ~/.config/bspwm/bspwmrc && install -Dm644 /usr/share/doc/bspwm/examples/sxhkdrc ~/.config/sxhkd/sxhkdrc && sed -i s/urxvt/xterm/g ~/.config/sxhkd/sxhkdrc'
 fi
 EOF
 # password goes in via stdin so it never shows up in a process list

@@ -70,13 +70,28 @@ WMS = [
      "Minimalistischer Tiling Window Manager.",
      "Minimalist tiling window manager."),
 ]
+# id, name, icon, description de, description en
+DES = [
+    ("kde", "KDE Plasma", "❖",
+     "Moderner, anpassbarer Desktop mit vielen Funktionen.",
+     "Modern, customizable desktop with many features."),
+    ("gnome", "GNOME", "◉",
+     "Aufgeräumter, moderner Desktop mit eigenem Bedienkonzept.",
+     "Clean, modern desktop with its own workflow."),
+    ("xfce", "Xfce", "▩",
+     "Schlanker, schneller und klassischer Desktop.",
+     "Lightweight, fast and classic desktop."),
+    ("cinnamon", "Cinnamon", "✦",
+     "Klassisches Desktop-Layout, vertraut und einfach zu bedienen.",
+     "Traditional desktop layout, familiar and easy to use."),
+]
 FILESYSTEMS = ["ext4", "btrfs", "xfs"]
 
 TEXT = {
     "de": {
         "launch_hint": "Arch-based operating system", "launch_btn": "LIGHT OS installieren  ↗",
         "setup": "Einrichtung", "back": "Zurück", "next": "Weiter", "close": "Schließen",
-        "steps": ["Sprache & Region", "Tastatur", "Netzwerk", "Oberfläche",
+        "steps": ["Sprache & Region", "Tastatur", "Netzwerk", "Desktop-Umgebung", "Window Manager",
                   "Benutzerkonto", "Laufwerk", "Bereit zur Installation"],
         "installing_note": "Installation", "done_note": "Fertig",
         "s0_title": "Sprache und Region",
@@ -99,9 +114,13 @@ TEXT = {
         "no_wifi": "Keine WLAN-Netzwerke gefunden", "secured": "gesichert", "open": "offen",
         "wifi_fail": "Verbindung zum WLAN fehlgeschlagen.",
         "net_need": "Bitte zuerst mit dem Internet verbinden.",
-        "s3_title": "Window Manager auswählen",
-        "s3_lead": "Wähle, wie sich LIGHT OS bedienen und wie deine Fenster angeordnet werden sollen. "
-                   "Du kannst deine Auswahl später ändern.",
+        "de_title": "Desktop-Umgebung auswählen",
+        "de_lead": "Wähle die Oberfläche, mit der du LIGHT OS bedienst. Sie wird vollständig installiert.",
+        "wm_title": "Window Manager auswählen",
+        "wm_lead": "Wähle zusätzlich einen Window Manager. Du kannst ihn beim Anmelden neben deiner "
+                   "Desktop-Umgebung auswählen.",
+        "wm_none": "Kein zusätzlicher Window Manager",
+        "wm_none_d": "Nur die gewählte Desktop-Umgebung verwenden.",
         "s4_title": "Benutzerkonto erstellen",
         "s4_lead": "Lege den lokalen Benutzer an, mit dem du dich später bei LIGHT OS anmeldest.",
         "fullname": "Vollständiger Name", "fullname_ph": "Dein Name",
@@ -125,7 +144,7 @@ TEXT = {
         "s6_title": "Alles bereit?",
         "s6_lead": "Überprüfe deine Einstellungen, bevor LIGHT OS installiert wird.",
         "r_language": "Sprache", "r_timezone": "Zeitzone", "r_keyboard": "Tastaturlayout",
-        "r_network": "Netzwerk", "r_wm": "Window Manager", "r_user": "Benutzer",
+        "r_network": "Netzwerk", "r_de": "Desktop-Umgebung", "r_wm": "Window Manager", "r_user": "Benutzer",
         "r_disk": "Laufwerk", "r_fs": "Dateisystem",
         "wifi_state": "WLAN · {s}", "eth_state": "Ethernet · {s}",
         "sum_warn": "<b>Achtung:</b> Mit dem Start wird das Laufwerk <b>{disk}</b> vollständig gelöscht.",
@@ -145,7 +164,7 @@ TEXT = {
     "en": {
         "launch_hint": "Arch-based operating system", "launch_btn": "Install LIGHT OS  ↗",
         "setup": "Setup", "back": "Back", "next": "Next", "close": "Close",
-        "steps": ["Language & Region", "Keyboard", "Network", "Desktop",
+        "steps": ["Language & Region", "Keyboard", "Network", "Desktop environment", "Window manager",
                   "User account", "Drive", "Ready to install"],
         "installing_note": "Installation", "done_note": "Done",
         "s0_title": "Language and region",
@@ -168,9 +187,13 @@ TEXT = {
         "no_wifi": "No Wi-Fi networks found", "secured": "secured", "open": "open",
         "wifi_fail": "Could not connect to the Wi-Fi network.",
         "net_need": "Please connect to the internet first.",
-        "s3_title": "Choose a window manager",
-        "s3_lead": "Choose how LIGHT OS is operated and how your windows are arranged. "
-                   "You can change this later.",
+        "de_title": "Choose a desktop environment",
+        "de_lead": "Choose the interface you use to operate LIGHT OS. It is installed completely.",
+        "wm_title": "Choose a window manager",
+        "wm_lead": "Optionally add a window manager. You can pick it at the login screen next to "
+                   "your desktop environment.",
+        "wm_none": "No additional window manager",
+        "wm_none_d": "Use only the chosen desktop environment.",
         "s4_title": "Create user account",
         "s4_lead": "Create the local user you will use to sign in to LIGHT OS.",
         "fullname": "Full name", "fullname_ph": "Your name",
@@ -194,7 +217,7 @@ TEXT = {
         "s6_title": "Ready?",
         "s6_lead": "Review your settings before LIGHT OS is installed.",
         "r_language": "Language", "r_timezone": "Timezone", "r_keyboard": "Keyboard layout",
-        "r_network": "Network", "r_wm": "Window manager", "r_user": "User",
+        "r_network": "Network", "r_de": "Desktop environment", "r_wm": "Window manager", "r_user": "User",
         "r_disk": "Drive", "r_fs": "Filesystem",
         "wifi_state": "Wi-Fi · {s}", "eth_state": "Ethernet · {s}",
         "sum_warn": "<b>Warning:</b> Starting will completely erase the drive <b>{disk}</b>.",
@@ -490,7 +513,7 @@ class Installer(QWidget):
         tz = "Europe/Berlin" if "Europe/Berlin" in available_timezones() else "UTC"
         self.cfg = {
             "language": "Deutsch", "timezone": tz, "keyboard": "de",
-            "net": "wifi", "wm": "hyprland",
+            "net": "wifi", "de": "xfce", "wm": "none",
             "fullname": "", "username": "", "password": "", "password2": "",
             "disk": None, "fs": "ext4",
         }
@@ -515,6 +538,14 @@ class Installer(QWidget):
     def t(self, key, **kw):
         s = TEXT["de" if self.cfg["language"] == "Deutsch" else "en"][key]
         return s.format(**kw) if kw else s
+
+    def de_label(self):
+        return next(d[1] for d in DES if d[0] == self.cfg["de"])
+
+    def wm_label(self):
+        if self.cfg["wm"] == "none":
+            return self.t("wm_none")
+        return next(w[1] for w in WMS if w[0] == self.cfg["wm"])
 
     # ---------- launch screen ----------
     def make_launch(self):
@@ -582,7 +613,7 @@ class Installer(QWidget):
         sl.setContentsMargins(px(22), px(13), px(22), 0)
         sl.setSpacing(px(5))
         self.segs = []
-        for _ in range(7):
+        for _ in range(8):
             s = QFrame()
             s.setObjectName("seg")
             s.setFixedHeight(px(3))
@@ -635,10 +666,10 @@ class Installer(QWidget):
             s.setProperty("done", i <= self.step)
             s.style().unpolish(s)
             s.style().polish(s)
-        if self.step <= 6:
+        if self.step <= 7:
             self.stepcount.setText(f"{self.step + 1:02d} / {len(steps):02d}")
         else:
-            self.stepcount.setText(self.t("installing_note" if self.step == 7 else "done_note").upper())
+            self.stepcount.setText(self.t("installing_note" if self.step == 8 else "done_note").upper())
 
     def render(self):
         self.render_id += 1
@@ -647,7 +678,7 @@ class Installer(QWidget):
         self.ui = {}
         self.err = None
         getattr(self, f"step_{self.step}")()
-        if self.step in (0, 1, 2, 3, 4, 5):
+        if self.step in (0, 1, 2, 3, 4, 5, 6):
             self.err = mklabel("", "err")
             self.body.addWidget(self.err)
         self.body.addStretch(1)
@@ -704,7 +735,7 @@ class Installer(QWidget):
                 self.net_ok = False
                 return self.t("net_need")
             self.net_ok = True
-        elif step == 4:
+        elif step == 5:
             if not c["fullname"].strip():
                 return self.t("err_name")
             if re.search(r"[:\x00-\x1f]", c["fullname"]):
@@ -715,7 +746,7 @@ class Installer(QWidget):
                 return self.t("err_pw_short")
             if c["password"] != c["password2"]:
                 return self.t("err_pw_match")
-        elif step == 5:
+        elif step == 6:
             if not c["disk"]:
                 return self.t("no_disk")
         return None
@@ -877,10 +908,29 @@ class Installer(QWidget):
             detail = r.stderr.strip() if r else ""
             self.show_error(self.t("wifi_fail") + (f" {detail}" if detail else ""))
 
-    # ---------- step 3: window manager ----------
+    # ---------- step 3: desktop environment (mandatory) ----------
     def step_3(self):
-        self.head(4, self.t("s3_title"), self.t("s3_lead"))
+        self.head(4, self.t("de_title"), self.t("de_lead"))
         de = self.cfg["language"] == "Deutsch"
+        for did, name, icon, d_de, d_en in DES:
+            card = OptionCard(icon, name, d_de if de else d_en, selected=self.cfg["de"] == did)
+            card.clicked.connect(lambda _=False, d=did: self.set_de(d))
+            self.body.addWidget(card)
+        self.nav(validate=False)
+
+    def set_de(self, did):
+        self.cfg["de"] = did
+        keep = self.scroll.verticalScrollBar().value()
+        self.render()
+        self.scroll.verticalScrollBar().setValue(keep)
+
+    # ---------- step 4: window manager ----------
+    def step_4(self):
+        self.head(5, self.t("wm_title"), self.t("wm_lead"))
+        de = self.cfg["language"] == "Deutsch"
+        none = OptionCard("∅", self.t("wm_none"), self.t("wm_none_d"), selected=self.cfg["wm"] == "none")
+        none.clicked.connect(lambda _=False: self.set_wm("none"))
+        self.body.addWidget(none)
         for wid, name, icon, d_de, d_en in WMS:
             card = OptionCard(icon, name, d_de if de else d_en, selected=self.cfg["wm"] == wid)
             card.clicked.connect(lambda _=False, w=wid: self.set_wm(w))
@@ -894,8 +944,8 @@ class Installer(QWidget):
         self.scroll.verticalScrollBar().setValue(keep)
 
     # ---------- step 4: account ----------
-    def step_4(self):
-        self.head(5, self.t("s4_title"), self.t("s4_lead"))
+    def step_5(self):
+        self.head(6, self.t("s4_title"), self.t("s4_lead"))
         edits = {}
         for key, ph, secret in (("fullname", "fullname_ph", False), ("username", "username_ph", False),
                                 ("password", "pw_ph", True), ("password2", "password2_ph", True)):
@@ -914,8 +964,8 @@ class Installer(QWidget):
         self.nav()
 
     # ---------- step 5: drive ----------
-    def step_5(self):
-        self.head(6, self.t("s5_title"), self.t("s5_lead"))
+    def step_6(self):
+        self.head(7, self.t("s5_title"), self.t("s5_lead"))
         self.disks = list_disks()
         disk = QComboBox()
         for dev, text in self.disks:
@@ -938,8 +988,8 @@ class Installer(QWidget):
         self.nav()
 
     # ---------- step 6: summary ----------
-    def step_6(self):
-        self.head(7, self.t("s6_title"), self.t("s6_lead"))
+    def step_7(self):
+        self.head(8, self.t("s6_title"), self.t("s6_lead"))
         c = self.cfg
         de = c["language"] == "Deutsch"
         kb = next(k for k in KEYBOARDS if k[0] == c["keyboard"])
@@ -949,7 +999,7 @@ class Installer(QWidget):
         else:
             net = self.t("eth_state", s=state)
         disk_text = dict(self.disks).get(c["disk"], c["disk"] or "")
-        wm_name = next(w[1] for w in WMS if w[0] == c["wm"])
+        wm_name = self.wm_label()
         self.body.addWidget(notice("!", self.t("sum_warn", disk=html.escape(disk_text))))
         self.body.addSpacing(px(6))
         self.body.addWidget(summary([
@@ -957,16 +1007,17 @@ class Installer(QWidget):
             (self.t("r_timezone"), c["timezone"], None),
             (self.t("r_keyboard"), kb[1] if de else kb[2], None),
             (self.t("r_network"), net, None),
+            (self.t("r_de"), self.de_label(), None),
             (self.t("r_wm"), wm_name, None),
             (self.t("r_user"), c["username"], None),
             (self.t("r_disk"), (c["disk"] or ""), None),
             (self.t("r_fs"), c["fs"], None),
         ]))
-        self.set_footer(f"LIGHT OS · {self.t('steps')[6]}", lambda: self.go(5),
+        self.set_footer(f"LIGHT OS · {self.t('steps')[7]}", lambda: self.go(6),
                         self.t("install_btn"), self.start_install)
 
     # ---------- step 7: installing ----------
-    def step_7(self):
+    def step_8(self):
         u = self.ui
         u["eyebrow"] = spaced(mklabel(self.t("s7_eyebrow").upper(), "eyebrow", wrap=False), px(1.4))
         u["title"] = mklabel(self.t("s7_title"), "h1")
@@ -1018,14 +1069,14 @@ class Installer(QWidget):
             "disk": c["disk"], "fs": c["fs"], "zram": True, "hostname": "lightos",
             "timezone": c["timezone"], "locale": locale, "keymap": kb[3], "xkb": kb[4],
             "fullname": c["fullname"].strip(), "username": c["username"],
-            "password": c["password"], "wm": c["wm"],
+            "password": c["password"], "wm": c["wm"], "de": c["de"],
         }
 
     def start_install(self):
         self.installing = True
         self.failed = False
         self.buf = ""
-        self.go(7)
+        self.go(8)
         payload = json.dumps(self.config()).encode()
         self.proc = QProcess(self)
         self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
@@ -1060,7 +1111,7 @@ class Installer(QWidget):
             self.log_line(self.buf)
             self.buf = ""
         if code == 0:
-            QTimer.singleShot(650, lambda: self.go(8))
+            QTimer.singleShot(650, lambda: self.go(9))
             return
         self.failed = True
         u = self.ui
@@ -1068,10 +1119,10 @@ class Installer(QWidget):
             u["eyebrow"].setText(self.t("fail_eyebrow").upper())
             u["title"].setText(self.t("fail_title"))
             u["lead"].setText(self.t("fail_lead", code=code))
-        self.set_footer(f"LIGHT OS · {self.t('installing_note')}", lambda: self.go(6))
+        self.set_footer(f"LIGHT OS · {self.t('installing_note')}", lambda: self.go(7))
 
     # ---------- step 8: done ----------
-    def step_8(self):
+    def step_9(self):
         self.body.addWidget(spaced(mklabel(self.t("s8_eyebrow").upper(), "eyebrow", wrap=False), px(1.4)))
         mark = mklabel("✓", "success", wrap=False)
         mark.setFixedSize(px(48), px(48))
@@ -1083,7 +1134,8 @@ class Installer(QWidget):
         c = self.cfg
         self.body.addWidget(summary([
             (self.t("r_system"), "LIGHT OS · Arch-based", None),
-            (self.t("r_wm"), next(w[1] for w in WMS if w[0] == c["wm"]), None),
+            (self.t("r_de"), self.de_label(), None),
+            (self.t("r_wm"), self.wm_label(), None),
             (self.t("r_user"), c["username"], None),
             (self.t("r_status"), self.t("ok"), "#87d9ad"),
         ]))
