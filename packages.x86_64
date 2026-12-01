@@ -154,3 +154,4 @@ xf86-input-libinput
 xf86-video-vesa
 mesa
 ttf-dejavu
+inter-font

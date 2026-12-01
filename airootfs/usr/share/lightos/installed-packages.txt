@@ -85,9 +85,9 @@ xf86-input-libinput
 xf86-video-vesa
 mesa
 ttf-dejavu
+inter-font
 noto-fonts
 terminus-font
-openbox
 xterm
 alsa-utils
 pipewire
