@@ -1,0 +1,62 @@
+name: Test boot animation
+
+# Manual only. Installs Light OS onto a disk image, boots it in QEMU and
+# takes a screenshot every second, so the splash -> login hand-over can be inspected.
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "How many seconds of boot to record"
+        required: false
+        default: "120"
+
+jobs:
+  boot-test:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged -v /dev:/dev
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm --needed arch-install-scripts gptfdisk parted btrfs-progs dosfstools \
+            grub efibootmgr jq curl sudo qemu-system-x86 edk2-ovmf python python-pillow util-linux git
+          pacman-key --init && pacman-key --populate archlinux
+
+      - uses: actions/checkout@v4
+
+      - name: Install onto a disk image
+        run: |
+          cp -r airootfs/usr/share/lightos /usr/share/lightos
+          install -Dm755 airootfs/usr/local/bin/lightos-install-backend /usr/local/bin/lightos-install-backend
+          install -Dm755 airootfs/usr/local/bin/lightos-shell-setup /usr/local/bin/lightos-shell-setup
+          truncate -s 14G disk.img
+          LOOP=$(losetup -fP --show disk.img)
+          echo "loop device: $LOOP"
+          echo "{\"disk\":\"$LOOP\",\"fs\":\"btrfs\",\"zram\":true,\"hostname\":\"lightos\",\"timezone\":\"UTC\",\"locale\":\"en_US.UTF-8\",\"keymap\":\"us\",\"xkb\":\"us\",\"fullname\":\"Test\",\"username\":\"tester\",\"password\":\"testpass\",\"wm\":\"openbox\",\"de\":\"none\",\"shell\":\"tint2-rofi\"}" \
+            | lightos-install-backend
+          umount -R /mnt || true
+          losetup -d "$LOOP"
+
+      - name: Boot and record
+        run: python tools/boot-capture.py disk.img boot-frames "${{ github.event.inputs.seconds }}"
+
+      - name: Summary (black frames after the first picture)
+        run: |
+          python - <<'PY'
+          import csv
+          rows = list(csv.DictReader(open("boot-frames/timeline.csv")))
+          vals = [(int(r["second"]), r["mean_brightness"]) for r in rows]
+          started = False; black = []
+          for sec, v in vals:
+              if v == "error": continue
+              b = float(v)
+              if b > 3: started = True
+              elif started: black.append(sec)
+          print("seconds with a black screen after the first picture:", black or "none")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boot-frames
+          path: boot-frames

@@ -260,6 +260,7 @@ grep -q plymouth /mnt/etc/mkinitcpio.conf || sed -i '/^HOOKS=/ s/\budev\b/udev p
 arch-chroot /mnt mkinitcpio -P
 sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 vt.global_cursor_default=0"/' /mnt/etc/default/grub
 sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /mnt/etc/default/grub
+echo 'GRUB_GFXPAYLOAD_LINUX=keep' >> /mnt/etc/default/grub
 grep -q '^GRUB_TIMEOUT_STYLE' /mnt/etc/default/grub && sed -i 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/' /mnt/etc/default/grub \
   || echo 'GRUB_TIMEOUT_STYLE=hidden' >> /mnt/etc/default/grub
 
