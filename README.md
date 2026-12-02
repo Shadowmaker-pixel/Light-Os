@@ -6,9 +6,9 @@ Minimal Arch-based x86_64 distro. systemd, SDDM, and a small graphical installer
 
 - The ISO boots (BIOS + UEFI) into SDDM, which auto-logs in `liveuser`.
 - The session (`lightos-installer-session`) has no desktop and no window manager. It only runs the installer window (`lightos-installer`, PyQt6, English/Deutsch).
-- Installer steps: language and region, keyboard, network (wired or Wi-Fi), desktop environment (required), window manager (optional), user account, drive + filesystem (ext4/btrfs/xfs), summary, install.
+- Installer steps: 1 Welcome, 2 Region & Language (language, keyboard, timezone), 3 Internet (Wi-Fi or Ethernet), 4 Installation (drive, filesystem ext4/btrfs/xfs), 5 Desktop Environment (KDE Plasma, GNOME, COSMIC, Xfce, Cinnamon, Budgie, LXQt, MATE), 6 Window Manager (optional: Hyprland, Niri, Sway, i3, Openbox, bspwm), 7 User Setup (name, username, password, computer name), 8 Install (summary, progress).
 - The installer sends your choices as JSON on stdin to `lightos-install-backend`, which partitions the disk (GPT, BIOS or UEFI), runs `pacstrap`, configures the system and installs GRUB.
-- The installed system gets the chosen desktop environment (KDE Plasma, GNOME, Xfce or Cinnamon), optionally an extra window manager (Hyprland, Sway, i3, Openbox, bspwm), SDDM and NetworkManager.
+- The installed system gets the chosen desktop environment, optionally an extra window manager, SDDM and NetworkManager.
 
 ## Package lists
 

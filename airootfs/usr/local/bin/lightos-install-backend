@@ -45,6 +45,10 @@ DE=$(get de)
 case "$DE" in
   kde)      DE_PKGS=(plasma-meta konsole dolphin kate sddm-kcm); SESSION_NAME=plasma ;;
   gnome)    DE_PKGS=(gnome); SESSION_NAME=gnome ;;
+  cosmic)   DE_PKGS=(cosmic); SESSION_NAME=cosmic ;;
+  budgie)   DE_PKGS=(budgie gnome-terminal network-manager-applet); SESSION_NAME=budgie-desktop ;;
+  lxqt)     DE_PKGS=(lxqt network-manager-applet); SESSION_NAME=lxqt ;;
+  mate)     DE_PKGS=(mate mate-extra network-manager-applet); SESSION_NAME=mate ;;
   xfce)     DE_PKGS=(xfce4 xfce4-goodies network-manager-applet); SESSION_NAME=xfce ;;
   cinnamon) DE_PKGS=(cinnamon gnome-terminal network-manager-applet); SESSION_NAME=cinnamon ;;
   *)        die "invalid desktop environment: $DE" ;;
@@ -54,6 +58,7 @@ esac
 case "$WM" in
   none)     WM_PKGS=() ;;
   hyprland) WM_PKGS=(hyprland kitty wofi) ;;
+  niri)     WM_PKGS=(niri alacritty fuzzel) ;;
   sway)     WM_PKGS=(sway foot wmenu) ;;
   i3)       WM_PKGS=(i3-wm i3status dmenu) ;;
   openbox)  WM_PKGS=(openbox) ;;

@@ -57,6 +57,9 @@ WMS = [
     ("hyprland", "Hyprland", "◈",
      "Moderner Wayland-Compositor mit flüssigen Animationen.",
      "Modern Wayland compositor with fluid animations."),
+    ("niri", "Niri", "▥",
+     "Scrollender Tiling-Compositor für Wayland mit endloser Fensterleiste.",
+     "Scrollable-tiling Wayland compositor with an endless strip of windows."),
     ("sway", "Sway", "▦",
      "Schlankes Wayland-System mit i3-Kompatibilität.",
      "Lean Wayland system, compatible with i3."),
@@ -78,24 +81,45 @@ DES = [
     ("gnome", "GNOME", "◉",
      "Aufgeräumter, moderner Desktop mit eigenem Bedienkonzept.",
      "Clean, modern desktop with its own workflow."),
+    ("cosmic", "COSMIC", "✧",
+     "Moderner Desktop von System76, in Rust geschrieben.",
+     "Modern desktop from System76, written in Rust."),
     ("xfce", "Xfce", "▩",
      "Schlanker, schneller und klassischer Desktop.",
      "Lightweight, fast and classic desktop."),
     ("cinnamon", "Cinnamon", "✦",
      "Klassisches Desktop-Layout, vertraut und einfach zu bedienen.",
      "Traditional desktop layout, familiar and easy to use."),
+    ("budgie", "Budgie", "❋",
+     "Eleganter, moderner Desktop mit klarer Oberfläche.",
+     "Elegant, modern desktop with a clean interface."),
+    ("lxqt", "LXQt", "▪",
+     "Extrem leichter Qt-Desktop für ältere und schwache Rechner.",
+     "Very light Qt desktop for older and low-power machines."),
+    ("mate", "MATE", "❂",
+     "Klassischer Desktop im Stil von GNOME 2.",
+     "Classic desktop in the style of GNOME 2."),
 ]
 FILESYSTEMS = ["ext4", "btrfs", "xfs"]
 
 TEXT = {
     "de": {
-        "launch_hint": "Arch-based operating system", "launch_btn": "LIGHT OS installieren  ↗",
+        "w_title": "Willkommen bei LIGHT OS",
+        "w_lead": "Ein schlankes Betriebssystem auf Arch-Basis. In wenigen Schritten richtest du alles ein.",
+        "w1_t": "Arch-basiert", "w1_d": "Aktuelle Pakete und das gesamte Arch-Ökosystem.",
+        "w2_t": "Deine Oberfläche", "w2_d": "Wähle Desktop-Umgebung und Window Manager selbst.",
+        "w3_t": "Schnell eingerichtet", "w3_d": "Wenige Schritte, Fortschrittsanzeige und alles auf einen Blick.",
+        "start": "Installation starten",
+        "hostname": "Computername", "hostname_ph": "z. B. lightos",
+        "hostname_h": "Nur Buchstaben, Zahlen und Bindestriche.",
+        "err_host": "Der Computername darf nur Buchstaben, Zahlen und Bindestriche enthalten.",
+        "r_host": "Computername",
         "setup": "Einrichtung", "back": "Zurück", "next": "Weiter", "close": "Schließen",
-        "steps": ["Sprache & Region", "Tastatur", "Netzwerk", "Desktop-Umgebung", "Window Manager",
-                  "Benutzerkonto", "Laufwerk", "Bereit zur Installation"],
+        "steps": ["Willkommen", "Region & Sprache", "Internet", "Installation", "Desktop-Umgebung",
+                  "Window Manager", "Benutzer", "Installieren"],
         "installing_note": "Installation", "done_note": "Fertig",
-        "s0_title": "Sprache und Region",
-        "s0_lead": "Wähle die Sprache und Zeitzone für deine LIGHT-OS-Installation.",
+        "s0_title": "Region und Sprache",
+        "s0_lead": "Wähle Sprache, Tastaturlayout und Zeitzone für deine LIGHT-OS-Installation.",
         "language": "Systemsprache", "timezone": "Zeitzone",
         "s1_title": "Tastaturlayout",
         "s1_lead": "Wähle das Layout, das zu deiner physischen Tastatur passt.",
@@ -134,7 +158,7 @@ TEXT = {
                     "und darf nur Kleinbuchstaben, Zahlen, - oder _ enthalten.",
         "err_pw_short": "Das Passwort muss mindestens 6 Zeichen lang sein.",
         "err_pw_match": "Die Passwörter stimmen nicht überein.",
-        "s5_title": "Installationslaufwerk", "s5_lead": "Wähle das Laufwerk für LIGHT OS.",
+        "s5_title": "Festplatte und Partitionierung", "s5_lead": "Wähle das Laufwerk und das Dateisystem für LIGHT OS.",
         "disk": "Ziellaufwerk", "fs": "Dateisystem",
         "mode_erase": "Gesamtes Laufwerk verwenden",
         "mode_erase_d": "LIGHT OS verwendet das ausgewählte Laufwerk. Vorhandene Daten werden gelöscht.",
@@ -162,13 +186,22 @@ TEXT = {
         "reboot": "Neustart",
     },
     "en": {
-        "launch_hint": "Arch-based operating system", "launch_btn": "Install LIGHT OS  ↗",
+        "w_title": "Welcome to LIGHT OS",
+        "w_lead": "A lean operating system based on Arch. Set everything up in a few steps.",
+        "w1_t": "Arch-based", "w1_d": "Current packages and the whole Arch ecosystem.",
+        "w2_t": "Your interface", "w2_d": "Choose your desktop environment and window manager.",
+        "w3_t": "Set up quickly", "w3_d": "A few steps, a progress display and everything at a glance.",
+        "start": "Start installation",
+        "hostname": "Computer name", "hostname_ph": "e.g. lightos",
+        "hostname_h": "Letters, digits and hyphens only.",
+        "err_host": "The computer name may only contain letters, digits and hyphens.",
+        "r_host": "Computer name",
         "setup": "Setup", "back": "Back", "next": "Next", "close": "Close",
-        "steps": ["Language & Region", "Keyboard", "Network", "Desktop environment", "Window manager",
-                  "User account", "Drive", "Ready to install"],
+        "steps": ["Welcome", "Region & Language", "Internet", "Installation", "Desktop environment",
+                  "Window manager", "User setup", "Install"],
         "installing_note": "Installation", "done_note": "Done",
-        "s0_title": "Language and region",
-        "s0_lead": "Choose the language and timezone for your LIGHT OS installation.",
+        "s0_title": "Region and language",
+        "s0_lead": "Choose the language, keyboard layout and timezone for your LIGHT OS installation.",
         "language": "System language", "timezone": "Timezone",
         "s1_title": "Keyboard layout",
         "s1_lead": "Choose the layout that matches your physical keyboard.",
@@ -207,7 +240,7 @@ TEXT = {
                     "and contain only lowercase letters, digits, - or _.",
         "err_pw_short": "The password must be at least 6 characters long.",
         "err_pw_match": "The passwords do not match.",
-        "s5_title": "Installation drive", "s5_lead": "Choose the drive for LIGHT OS.",
+        "s5_title": "Drive and partitioning", "s5_lead": "Choose the drive and the filesystem for LIGHT OS.",
         "disk": "Target drive", "fs": "Filesystem",
         "mode_erase": "Use the entire drive",
         "mode_erase_d": "LIGHT OS uses the selected drive. Existing data will be erased.",
@@ -316,6 +349,7 @@ QLabel#success {{ background: #14231c; border: 1px solid #35634b; border-radius:
 QLabel#footnote {{ font-size: {px(9)}px; color: #737b85; }}
 QLabel#hint {{ font-size: {px(11)}px; color: #686e77; }}
 QLabel#wordmark {{ font-size: {px(36)}px; font-weight: 500; }}
+QFrame#info {{ background: #0b0c0f; border: 1px solid #2a2d33; border-radius: {px(10)}px; }}
 """
 
 
@@ -447,6 +481,24 @@ def summary(rows):
     return f
 
 
+def info_row(icon, title, desc):
+    f = QFrame()
+    f.setObjectName("info")
+    h = QHBoxLayout(f)
+    h.setContentsMargins(px(12), px(12), px(12), px(12))
+    h.setSpacing(px(12))
+    ic = mklabel(icon, "optIcon", wrap=False)
+    ic.setFixedSize(px(34), px(34))
+    ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    mid = QVBoxLayout()
+    mid.setSpacing(px(3))
+    mid.addWidget(mklabel(title, "optTitle", wrap=False))
+    mid.addWidget(mklabel(desc, "optDesc"))
+    h.addWidget(ic)
+    h.addLayout(mid, 1)
+    return f
+
+
 class Radio(QWidget):
     def __init__(self, selected):
         super().__init__()
@@ -514,7 +566,7 @@ class Installer(QWidget):
         self.cfg = {
             "language": "Deutsch", "timezone": tz, "keyboard": "de",
             "net": "wifi", "de": "xfce", "wm": "none",
-            "fullname": "", "username": "", "password": "", "password2": "",
+            "fullname": "", "username": "", "password": "", "password2": "", "hostname": "lightos",
             "disk": None, "fs": "ext4",
         }
         self.step = 0
@@ -530,10 +582,8 @@ class Installer(QWidget):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
-        self.pages = QStackedWidget()
-        root.addWidget(self.pages)
-        self.pages.addWidget(self.make_launch())
-        self.pages.addWidget(self.make_installer())
+        root.addWidget(self.make_installer())
+        self.go(0)
 
     def t(self, key, **kw):
         s = TEXT["de" if self.cfg["language"] == "Deutsch" else "en"][key]
@@ -546,36 +596,6 @@ class Installer(QWidget):
         if self.cfg["wm"] == "none":
             return self.t("wm_none")
         return next(w[1] for w in WMS if w[0] == self.cfg["wm"])
-
-    # ---------- launch screen ----------
-    def make_launch(self):
-        page = QWidget()
-        v = QVBoxLayout(page)
-        v.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        v.setSpacing(px(22))
-        self.wordmark = QLabel()
-        self.wordmark.setTextFormat(Qt.TextFormat.RichText)
-        self.wordmark.setText("LIGHT<span style='color:#a8dfff;font-weight:300'>.</span>")
-        self.wordmark.setObjectName("wordmark")
-        spaced(self.wordmark, px(8))
-        self.wordmark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.launch_hint = spaced(mklabel("", "hint", wrap=False), px(1.5))
-        self.launch_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.launch_btn = button("", "primary", self.open_installer)
-        v.addWidget(self.wordmark)
-        v.addWidget(self.launch_hint)
-        v.addSpacing(px(4))
-        v.addWidget(self.launch_btn, 0, Qt.AlignmentFlag.AlignCenter)
-        self.retext_launch()
-        return page
-
-    def retext_launch(self):
-        self.launch_hint.setText(self.t("launch_hint").upper())
-        self.launch_btn.setText(self.t("launch_btn"))
-
-    def open_installer(self):
-        self.pages.setCurrentIndex(1)
-        self.go(0)
 
     # ---------- installer card ----------
     def make_installer(self):
@@ -678,7 +698,7 @@ class Installer(QWidget):
         self.ui = {}
         self.err = None
         getattr(self, f"step_{self.step}")()
-        if self.step in (0, 1, 2, 3, 4, 5, 6):
+        if self.step in (1, 2, 3, 4, 5, 6):
             self.err = mklabel("", "err")
             self.body.addWidget(self.err)
         self.body.addStretch(1)
@@ -735,7 +755,9 @@ class Installer(QWidget):
                 self.net_ok = False
                 return self.t("net_need")
             self.net_ok = True
-        elif step == 5:
+        elif step == 6:
+            if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", c["hostname"]):
+                return self.t("err_host")
             if not c["fullname"].strip():
                 return self.t("err_name")
             if re.search(r"[:\x00-\x1f]", c["fullname"]):
@@ -746,14 +768,22 @@ class Installer(QWidget):
                 return self.t("err_pw_short")
             if c["password"] != c["password2"]:
                 return self.t("err_pw_match")
-        elif step == 6:
+        elif step == 3:
             if not c["disk"]:
                 return self.t("no_disk")
         return None
 
-    # ---------- step 0: language ----------
+    # ---------- step 0: welcome ----------
     def step_0(self):
-        self.head(1, self.t("s0_title"), self.t("s0_lead"))
+        self.head(1, self.t("w_title"), self.t("w_lead"))
+        for icon, k in (("◈", "w1"), ("❖", "w2"), ("⌁", "w3")):
+            self.body.addWidget(info_row(icon, self.t(k + "_t"), self.t(k + "_d")))
+        self.set_footer(f"LIGHT OS · {self.t('steps')[0]}", None, self.t("start"), lambda: self.go(1))
+
+    # ---------- step 1: region & language (language, keyboard, timezone) ----------
+    def step_1(self):
+        self.head(2, self.t("s0_title"), self.t("s0_lead"))
+        de = self.cfg["language"] == "Deutsch"
         lang = QComboBox()
         for name, _, _ in LANGUAGES:
             lang.addItem(name)
@@ -763,40 +793,30 @@ class Installer(QWidget):
         tz.addItems(sorted(available_timezones()))
         tz.setCurrentText(self.cfg["timezone"])
         tz.currentTextChanged.connect(lambda s: self.cfg.__setitem__("timezone", s))
-        self.grid([(field(self.t("language"), lang), False), (field(self.t("timezone"), tz), False)])
-
-        def forward():
-            self.go(1)
-        self.set_footer(f"LIGHT OS · {self.t('steps')[0]}", None, self.t("next"), forward)
-
-    def on_language(self, idx):
-        name, _, code = LANGUAGES[idx]
-        self.cfg["language"] = name
-        self.cfg["keyboard"] = LANG_DEFAULT_KB[code]
-        self.retext_launch()
-        self.render()
-
-    # ---------- step 1: keyboard ----------
-    def step_1(self):
-        self.head(2, self.t("s1_title"), self.t("s1_lead"))
-        de = self.cfg["language"] == "Deutsch"
         kb = QComboBox()
         for kid, lde, len_, *_ in KEYBOARDS:
             kb.addItem(lde if de else len_, kid)
         kb.setCurrentIndex(kb.findData(self.cfg["keyboard"]))
-        self.grid([(field(self.t("keyboard"), kb, self.t("kb_helper")), True)])
+        self.grid([(field(self.t("language"), lang), False), (field(self.t("timezone"), tz), False),
+                   (field(self.t("keyboard"), kb, self.t("kb_helper")), True)])
         self.body.addSpacing(px(6))
         note = notice("⌨", "")
-        self.kb_note = note.findChildren(QLabel)[1]
+        kb_note = note.findChildren(QLabel)[1]
         self.body.addWidget(note)
 
         def update():
             self.cfg["keyboard"] = kb.currentData()
             kind = next(k[5] for k in KEYBOARDS if k[0] == self.cfg["keyboard"])
-            self.kb_note.setText(f"<b style='color:#d8dde3'>{kind}</b> · {self.t('kb_notice')}")
+            kb_note.setText(f"<b style='color:#d8dde3'>{kind}</b> · {self.t('kb_notice')}")
         kb.currentIndexChanged.connect(update)
         update()
         self.nav(validate=False)
+
+    def on_language(self, idx):
+        name, _, code = LANGUAGES[idx]
+        self.cfg["language"] = name
+        self.cfg["keyboard"] = LANG_DEFAULT_KB[code]
+        self.render()
 
     # ---------- step 2: network ----------
     def step_2(self):
@@ -909,8 +929,8 @@ class Installer(QWidget):
             self.show_error(self.t("wifi_fail") + (f" {detail}" if detail else ""))
 
     # ---------- step 3: desktop environment (mandatory) ----------
-    def step_3(self):
-        self.head(4, self.t("de_title"), self.t("de_lead"))
+    def step_4(self):
+        self.head(5, self.t("de_title"), self.t("de_lead"))
         de = self.cfg["language"] == "Deutsch"
         for did, name, icon, d_de, d_en in DES:
             card = OptionCard(icon, name, d_de if de else d_en, selected=self.cfg["de"] == did)
@@ -925,8 +945,8 @@ class Installer(QWidget):
         self.scroll.verticalScrollBar().setValue(keep)
 
     # ---------- step 4: window manager ----------
-    def step_4(self):
-        self.head(5, self.t("wm_title"), self.t("wm_lead"))
+    def step_5(self):
+        self.head(6, self.t("wm_title"), self.t("wm_lead"))
         de = self.cfg["language"] == "Deutsch"
         none = OptionCard("∅", self.t("wm_none"), self.t("wm_none_d"), selected=self.cfg["wm"] == "none")
         none.clicked.connect(lambda _=False: self.set_wm("none"))
@@ -944,11 +964,12 @@ class Installer(QWidget):
         self.scroll.verticalScrollBar().setValue(keep)
 
     # ---------- step 4: account ----------
-    def step_5(self):
-        self.head(6, self.t("s4_title"), self.t("s4_lead"))
+    def step_6(self):
+        self.head(7, self.t("s4_title"), self.t("s4_lead"))
         edits = {}
         for key, ph, secret in (("fullname", "fullname_ph", False), ("username", "username_ph", False),
-                                ("password", "pw_ph", True), ("password2", "password2_ph", True)):
+                                ("password", "pw_ph", True), ("password2", "password2_ph", True),
+                                ("hostname", "hostname_ph", False)):
             e = QLineEdit(self.cfg[key])
             e.setPlaceholderText(self.t(ph))
             if secret:
@@ -960,12 +981,13 @@ class Installer(QWidget):
             (field(self.t("username"), edits["username"], self.t("username_h")), True),
             (field(self.t("password"), edits["password"]), False),
             (field(self.t("password2"), edits["password2"]), False),
+            (field(self.t("hostname"), edits["hostname"], self.t("hostname_h")), True),
         ])
         self.nav()
 
     # ---------- step 5: drive ----------
-    def step_6(self):
-        self.head(7, self.t("s5_title"), self.t("s5_lead"))
+    def step_3(self):
+        self.head(4, self.t("s5_title"), self.t("s5_lead"))
         self.disks = list_disks()
         disk = QComboBox()
         for dev, text in self.disks:
@@ -1010,6 +1032,7 @@ class Installer(QWidget):
             (self.t("r_de"), self.de_label(), None),
             (self.t("r_wm"), wm_name, None),
             (self.t("r_user"), c["username"], None),
+            (self.t("r_host"), c["hostname"], None),
             (self.t("r_disk"), (c["disk"] or ""), None),
             (self.t("r_fs"), c["fs"], None),
         ]))
@@ -1066,7 +1089,7 @@ class Installer(QWidget):
         locale = next(l[1] for l in LANGUAGES if l[0] == c["language"])
         kb = next(k for k in KEYBOARDS if k[0] == c["keyboard"])
         return {
-            "disk": c["disk"], "fs": c["fs"], "zram": True, "hostname": "lightos",
+            "disk": c["disk"], "fs": c["fs"], "zram": True, "hostname": c["hostname"],
             "timezone": c["timezone"], "locale": locale, "keymap": kb[3], "xkb": kb[4],
             "fullname": c["fullname"].strip(), "username": c["username"],
             "password": c["password"], "wm": c["wm"], "de": c["de"],
