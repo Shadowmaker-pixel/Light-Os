@@ -244,6 +244,25 @@ compression-algorithm = zstd
 ZRAMCONF
 fi
 
+progress 83 "Setting up boot animation"
+mkdir -p /mnt/usr/share/plymouth/themes /mnt/etc/plymouth /mnt/etc/systemd/system/plymouth-quit.service.d
+cp -r /usr/share/lightos/plymouth/lightos /mnt/usr/share/plymouth/themes/lightos
+install -Dm755 /usr/share/lightos/lightos-splash-wait /mnt/usr/local/bin/lightos-splash-wait
+printf '[Daemon]\nTheme=lightos\nShowDelay=0\n' > /mnt/etc/plymouth/plymouthd.conf
+# play the animation for at least ~6 s, then keep the last frame on screen until the login screen is drawn
+cat > /mnt/etc/systemd/system/plymouth-quit.service.d/10-lightos.conf <<'PLYDROP'
+[Service]
+ExecStartPre=/usr/local/bin/lightos-splash-wait
+ExecStart=
+ExecStart=-/usr/bin/plymouth quit --retain-splash
+PLYDROP
+grep -q plymouth /mnt/etc/mkinitcpio.conf || sed -i '/^HOOKS=/ s/\budev\b/udev plymouth/' /mnt/etc/mkinitcpio.conf
+arch-chroot /mnt mkinitcpio -P
+sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 vt.global_cursor_default=0"/' /mnt/etc/default/grub
+sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /mnt/etc/default/grub
+grep -q '^GRUB_TIMEOUT_STYLE' /mnt/etc/default/grub && sed -i 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/' /mnt/etc/default/grub \
+  || echo 'GRUB_TIMEOUT_STYLE=hidden' >> /mnt/etc/default/grub
+
 progress 85 "Installing bootloader"
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Light OS"/' /mnt/etc/default/grub
 if [ $UEFI -eq 1 ]; then

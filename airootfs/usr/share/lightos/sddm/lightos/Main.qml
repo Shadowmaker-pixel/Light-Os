@@ -297,15 +297,15 @@ Rectangle {
         }
     }
 
-    // small, quiet logo in the corner
-    Image {
-        anchors { left: parent.left; bottom: parent.bottom; margins: 28 }
-        source: "logo.png"
-        height: 44; width: 44
-        sourceSize.width: 128; sourceSize.height: 128
-        fillMode: Image.PreserveAspectFit
-        smooth: true
-        opacity: 0.45
+    // fade in from the boot animation's dark background (no hard cut)
+    Rectangle {
+        id: veil
+        anchors.fill: parent
+        color: "#05090d"
+        opacity: 1
+        z: 100
+        NumberAnimation on opacity { from: 1; to: 0; duration: 900; easing.type: Easing.InOutQuad; running: true }
+        visible: opacity > 0
     }
 
     Component.onCompleted: password.forceActiveFocus()

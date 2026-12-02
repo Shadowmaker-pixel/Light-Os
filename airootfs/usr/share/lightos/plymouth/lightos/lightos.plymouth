@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Light OS
+Description=Light OS boot animation
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/lightos
+ScriptFile=/usr/share/plymouth/themes/lightos/lightos.script

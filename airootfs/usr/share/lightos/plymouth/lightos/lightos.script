@@ -1,0 +1,62 @@
+# Light OS boot animation: logo, loading bar underneath.
+# The bar fills in about 5.5 seconds; lightos-splash-wait keeps the splash up that long.
+
+# same dark gradient as the login screen, so the hand-over has no flash
+Window.SetBackgroundTopColor(0.039, 0.078, 0.110);
+Window.SetBackgroundBottomColor(0.008, 0.012, 0.016);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+logo_image = Image("logo.png");
+logo = Sprite(logo_image);
+logo.SetX(screen_w / 2 - logo_image.GetWidth() / 2);
+logo.SetY(screen_h / 2 - logo_image.GetHeight() / 2 - 50);
+logo.SetOpacity(0);
+
+track_image = Image("track.png");
+fill_image = Image("fill.png");
+bar_w = track_image.GetWidth();
+bar_h = track_image.GetHeight();
+bar_x = screen_w / 2 - bar_w / 2;
+bar_y = screen_h / 2 + logo_image.GetHeight() / 2 - 20;
+
+track = Sprite(track_image);
+track.SetX(bar_x);
+track.SetY(bar_y);
+track.SetOpacity(0);
+
+fill = Sprite(fill_image.Scale(2, bar_h));
+fill.SetX(bar_x);
+fill.SetY(bar_y);
+fill.SetOpacity(0);
+
+frame = 0;
+fps = 50;
+bar_frames = 5.5 * fps;   # time for the bar to reach 100 %
+fade_frames = 30;         # fade-in at the start
+
+fun refresh_callback ()
+{
+    frame = frame + 1;
+
+    appear = frame / fade_frames;
+    if (appear > 1) appear = 1;
+
+    p = frame / bar_frames;
+    if (p > 1) p = 1;
+    eased = p * p * (3 - 2 * p);          # smooth start and end
+
+    w = Math.Int(bar_w * eased);
+    if (w < 2) w = 2;
+    fill.SetImage(fill_image.Scale(w, bar_h));
+
+    # slow breathing of the logo once everything is visible
+    pulse = 0.92 + 0.08 * Math.Sin(frame / 14);
+
+    logo.SetOpacity(appear * pulse);
+    track.SetOpacity(appear);
+    fill.SetOpacity(appear);
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
