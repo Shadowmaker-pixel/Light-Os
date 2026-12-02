@@ -54,297 +54,326 @@ KEYBOARDS = [
 
 # id, name, icon, description de, description en
 WMS = [
-    ("hyprland", "Hyprland", "◈",
-     "Moderner Wayland-Compositor mit flüssigen Animationen.",
-     "Modern Wayland compositor with fluid animations."),
-    ("niri", "Niri", "▥",
-     "Scrollender Tiling-Compositor für Wayland mit endloser Fensterleiste.",
-     "Scrollable-tiling Wayland compositor with an endless strip of windows."),
-    ("sway", "Sway", "▦",
-     "Schlankes Wayland-System mit i3-Kompatibilität.",
-     "Lean Wayland system, compatible with i3."),
-    ("i3", "i3", "⊞",
-     "Klassischer, tastaturgesteuerter Tiling Window Manager.",
-     "Classic keyboard-driven tiling window manager."),
-    ("openbox", "Openbox", "▣",
-     "Klassischer und besonders leichter Floating Window Manager.",
-     "Classic and especially light floating window manager."),
-    ("bspwm", "bspwm", "⌘",
-     "Minimalistischer Tiling Window Manager.",
-     "Minimalist tiling window manager."),
+    ("hyprland", "Hyprland", "◈", "Wayland, mit Animationen", "Wayland, with animations"),
+    ("niri", "Niri", "▥", "Wayland, scrollende Fenster", "Wayland, scrolling windows"),
+    ("sway", "Sway", "▦", "Wayland, wie i3", "Wayland, like i3"),
+    ("i3", "i3", "⊞", "Tiling, per Tastatur", "Tiling, keyboard driven"),
+    ("openbox", "Openbox", "▣", "Leicht, freie Fenster", "Light, floating windows"),
+    ("bspwm", "bspwm", "⌘", "Tiling, minimal", "Tiling, minimal"),
 ]
 # id, name, icon, description de, description en
 DES = [
-    ("kde", "KDE Plasma", "❖",
-     "Moderner, anpassbarer Desktop mit vielen Funktionen.",
-     "Modern, customizable desktop with many features."),
-    ("gnome", "GNOME", "◉",
-     "Aufgeräumter, moderner Desktop mit eigenem Bedienkonzept.",
-     "Clean, modern desktop with its own workflow."),
-    ("cosmic", "COSMIC", "✧",
-     "Moderner Desktop von System76, in Rust geschrieben.",
-     "Modern desktop from System76, written in Rust."),
-    ("xfce", "Xfce", "▩",
-     "Schlanker, schneller und klassischer Desktop.",
-     "Lightweight, fast and classic desktop."),
-    ("cinnamon", "Cinnamon", "✦",
-     "Klassisches Desktop-Layout, vertraut und einfach zu bedienen.",
-     "Traditional desktop layout, familiar and easy to use."),
-    ("budgie", "Budgie", "❋",
-     "Eleganter, moderner Desktop mit klarer Oberfläche.",
-     "Elegant, modern desktop with a clean interface."),
-    ("lxqt", "LXQt", "▪",
-     "Extrem leichter Qt-Desktop für ältere und schwache Rechner.",
-     "Very light Qt desktop for older and low-power machines."),
-    ("mate", "MATE", "❂",
-     "Klassischer Desktop im Stil von GNOME 2.",
-     "Classic desktop in the style of GNOME 2."),
+    ("kde", "KDE Plasma", "❖", "Modern und anpassbar", "Modern and customizable"),
+    ("gnome", "GNOME", "◉", "Aufgeräumt und modern", "Clean and modern"),
+    ("cosmic", "COSMIC", "✧", "Neu, von System76", "New, from System76"),
+    ("xfce", "Xfce", "▩", "Leicht und schnell", "Light and fast"),
+    ("cinnamon", "Cinnamon", "✦", "Klassisch und vertraut", "Classic and familiar"),
+    ("budgie", "Budgie", "❋", "Schlicht und modern", "Simple and modern"),
+    ("lxqt", "LXQt", "▪", "Sehr leicht", "Very light"),
+    ("mate", "MATE", "❂", "Klassisch", "Classic"),
 ]
 # Shell / panel setups per window manager.
 # (id, name, description de, description en, installable)
-SOON = ("Noch nicht verfügbar.", "Not available yet.")
-DISTRO = ("Eigene Distribution, nicht als Shell installierbar.",
-          "A distribution of its own, not installable as a shell.")
+NA = ("Nicht verfügbar", "Not available")
+NACHBAU = ("Nachbau mit ", "Rebuild with ")
+def rebuild(de, en):
+    return (NACHBAU[0] + de, NACHBAU[1] + en)
+QS = ("Quickshell", "Quickshell")
 SHELL_OPTS = {
     "hyprland": [
-        ("noctalia", "Noctalia Shell", *SOON, False),
-        ("caelestia", "Caelestia Shell", "Quickshell-Shell mit eigener Hyprland-Konfiguration.",
-         "Quickshell-based shell with its own Hyprland setup.", True),
-        ("dms", "DankMaterialShell", "Quickshell-Shell im Material-3-Design.",
-         "Quickshell-based shell with Material 3 design.", True),
-        ("illogical-impulse", "Illogical Impulse", *SOON, False),
-        ("serpantinum", "Serpantinum", *SOON, False),
+        ("noctalia", "Noctalia Shell", "Quickshell", "Quickshell", True),
+        ("caelestia", "Caelestia Shell", "Quickshell, mit Hyprland-Setup", "Quickshell, with Hyprland setup", True),
+        ("dms", "DankMaterialShell", "Quickshell, Material-Design", "Quickshell, Material design", True),
+        ("illogical-impulse", "Illogical Impulse", "Komplettes Hyprland-Setup", "Complete Hyprland setup", True),
+        ("serpantinum", "Serpantinum", *NA, False),
     ],
     "niri": [
-        ("noctalia", "Noctalia Shell", *SOON, False),
-        ("dms", "DankMaterialShell", "Quickshell-Shell im Material-3-Design.",
-         "Quickshell-based shell with Material 3 design.", True),
-        ("inir", "iNiR", "Quickshell-Shell für Niri.", "Quickshell-based shell for Niri.", True),
-        ("chromex", "ChromeX", *SOON, False),
-        ("ohmyniri", "Ohmyniri", *SOON, False),
+        ("noctalia", "Noctalia Shell", "Quickshell", "Quickshell", True),
+        ("dms", "DankMaterialShell", "Quickshell, Material-Design", "Quickshell, Material design", True),
+        ("inir", "iNiR", "Quickshell für Niri", "Quickshell for Niri", True),
+        ("chromex", "ChromeX", *NA, False),
+        ("ohmyniri", "Ohmyniri", *NA, False),
     ],
     "sway": [
-        ("dms", "DankMaterialShell", "Quickshell-Shell im Material-3-Design.",
-         "Quickshell-based shell with Material 3 design.", True),
-        ("noctalia", "Noctalia Shell", *SOON, False),
-        ("nwg-shell", "nwg-shell", *SOON, False),
-        ("waybar-rofi-swaync", "Waybar + Rofi + SwayNC",
-         "Leiste, Programmstarter und Benachrichtigungen.",
-         "Bar, application launcher and notifications.", True),
-        ("eww", "Eww", *SOON, False),
+        ("dms", "DankMaterialShell", "Quickshell, Material-Design", "Quickshell, Material design", True),
+        ("noctalia", "Noctalia Shell", "Quickshell", "Quickshell", True),
+        ("nwg-shell", "nwg-shell", "Panel, Starter, Einstellungen", "Panel, launcher, settings", True),
+        ("waybar-rofi-swaync", "Waybar + Rofi + SwayNC", "Leiste, Starter, Mitteilungen", "Bar, launcher, notifications", True),
+        ("eww", "Eww", "Eigene Leiste mit Eww", "Own bar made with Eww", True),
     ],
     "i3": [
-        ("regolith", "Regolith Desktop", *DISTRO, False),
-        ("polybar-rofi", "i3 + Polybar + Rofi", "Polybar-Leiste und Rofi als Programmstarter.",
-         "Polybar bar with Rofi as application launcher.", True),
-        ("eww", "i3 + Eww", *SOON, False),
-        ("tint2-rofi", "i3 + Tint2 + Rofi", "Schlanke Tint2-Leiste und Rofi.",
-         "Slim Tint2 panel and Rofi.", True),
-        ("xfce-components", "i3 + XFCE Components", "Xfce-Panel, Einstellungen und Dateimanager unter i3.",
-         "Xfce panel, settings and file manager on i3.", True),
+        ("regolith", "Regolith Desktop", *rebuild("i3, Rofi, Picom", "i3, Rofi, Picom"), True),
+        ("polybar-rofi", "i3 + Polybar + Rofi", "Leiste und Starter", "Bar and launcher", True),
+        ("eww", "i3 + Eww", "Eigene Leiste mit Eww", "Own bar made with Eww", True),
+        ("tint2-rofi", "i3 + Tint2 + Rofi", "Leiste und Starter", "Panel and launcher", True),
+        ("xfce-components", "i3 + XFCE Components", "Xfce-Panel und Programme", "Xfce panel and apps", True),
     ],
     "openbox": [
-        ("lxde", "LXDE", "Klassischer, leichter Desktop auf Openbox.",
-         "Classic, light desktop on Openbox.", True),
-        ("mabox", "Mabox Linux", *DISTRO, False),
-        ("bunsenlabs", "BunsenLabs", *DISTRO, False),
-        ("crunchbangpp", "CrunchBang++", *DISTRO, False),
-        ("tint2-rofi", "Openbox + Tint2 + Rofi", "Schlanke Tint2-Leiste und Rofi.",
-         "Slim Tint2 panel and Rofi.", True),
+        ("lxde", "LXDE", "Kompletter, leichter Desktop", "Complete, light desktop", True),
+        ("mabox", "Mabox Linux", *rebuild("Tint2, Plank, Conky", "Tint2, Plank, Conky"), True),
+        ("bunsenlabs", "BunsenLabs", *rebuild("Tint2, Conky", "Tint2, Conky"), True),
+        ("crunchbangpp", "CrunchBang++", *rebuild("Tint2, Conky", "Tint2, Conky"), True),
+        ("tint2-rofi", "Openbox + Tint2 + Rofi", "Leiste und Starter", "Panel and launcher", True),
     ],
     "bspwm": [
-        ("polybar-rofi", "bspwm + Polybar + Rofi", "Polybar-Leiste und Rofi als Programmstarter.",
-         "Polybar bar with Rofi as application launcher.", True),
-        ("eww", "bspwm + Eww", *SOON, False),
-        ("tint2-rofi", "bspwm + Tint2 + Rofi", "Schlanke Tint2-Leiste und Rofi.",
-         "Slim Tint2 panel and Rofi.", True),
-        ("lemonbar", "bspwm + Lemonbar", *SOON, False),
-        ("none", "Kein zusätzlicher Desktop", "Nur bspwm, ohne Leiste.", "Only bspwm, without a bar.", True),
+        ("polybar-rofi", "bspwm + Polybar + Rofi", "Leiste und Starter", "Bar and launcher", True),
+        ("eww", "bspwm + Eww", "Eigene Leiste mit Eww", "Own bar made with Eww", True),
+        ("tint2-rofi", "bspwm + Tint2 + Rofi", "Leiste und Starter", "Panel and launcher", True),
+        ("lemonbar", "bspwm + Lemonbar", "Einfache Leiste", "Simple bar", True),
+        ("none", "Kein zusätzlicher Desktop", "Nur bspwm", "Only bspwm", True),
     ],
 }
 # shells that are built from the AUR during installation (slow, needs a lot of RAM)
-LONG_BUILDS = {"hyprland/caelestia", "niri/inir"}
-FILESYSTEMS = ["ext4", "btrfs", "xfs"]
+LONG_BUILDS = {"hyprland/caelestia", "hyprland/illogical-impulse", "niri/inir", "sway/nwg-shell",
+               "sway/eww", "i3/eww", "bspwm/eww", "bspwm/lemonbar"}
 
 TEXT = {
     "de": {
-        "w_title": "Willkommen bei LIGHT OS",
-        "w_lead": "Ein schlankes Betriebssystem auf Arch-Basis. In wenigen Schritten richtest du alles ein.",
-        "w1_t": "Arch-basiert", "w1_d": "Aktuelle Pakete und das gesamte Arch-Ökosystem.",
-        "w2_t": "Deine Oberfläche", "w2_d": "Wähle Desktop-Umgebung und Window Manager selbst.",
-        "w3_t": "Schnell eingerichtet", "w3_d": "Wenige Schritte, Fortschrittsanzeige und alles auf einen Blick.",
+        "w_title": "Willkommen bei Light OS",
+        "w_lead": "Die Installation dauert nur wenige Minuten.",
+        "w1_t": "Einstellungen",
+        "w1_d": "Sprache, Internet, Festplatte, Oberfläche",
+        "w2_t": "Benutzer",
+        "w2_d": "Name und Passwort festlegen",
+        "w3_t": "Installieren",
+        "w3_d": "Danach neu starten",
         "start": "Installation starten",
         "de_none": "Keine Desktop-Umgebung",
-        "de_none_d": "Nur ein Window Manager mit eigener Shell, im nächsten Schritt.",
-        "shell_title": "Shell auswählen",
-        "shell_lead": "Wähle die Shell für {wm}. Nicht verfügbare Einträge sind ausgegraut.",
-        "shell_aur": "<b>Hinweis:</b> Diese Shell wird aus dem AUR gebaut. Das dauert deutlich länger "
-                     "und braucht viel Arbeitsspeicher.",
+        "de_none_d": "Window Manager mit eigener Shell",
+        "shell_title": "Shell wählen",
+        "shell_lead": "Für {wm}",
+        "shell_aur": "Wird bei der Installation gebaut und dauert länger.",
         "r_shell": "Shell",
-        "hostname": "Computername", "hostname_ph": "z. B. lightos",
-        "hostname_h": "Nur Buchstaben, Zahlen und Bindestriche.",
+        "hostname": "Computername",
+        "hostname_ph": "z. B. lightos",
+        "hostname_h": "Buchstaben, Zahlen und -",
         "err_host": "Der Computername darf nur Buchstaben, Zahlen und Bindestriche enthalten.",
         "r_host": "Computername",
-        "setup": "Einrichtung", "back": "Zurück", "next": "Weiter", "close": "Schließen",
-        "steps": ["Willkommen", "Region & Sprache", "Internet", "Installation", "Desktop-Umgebung",
-                  "Window Manager", "Shell", "Benutzer", "Installieren"],
-        "installing_note": "Installation", "done_note": "Fertig",
-        "s0_title": "Region und Sprache",
-        "s0_lead": "Wähle Sprache, Tastaturlayout und Zeitzone für deine LIGHT-OS-Installation.",
-        "language": "Systemsprache", "timezone": "Zeitzone",
+        "setup": "Einrichtung",
+        "back": "Zurück",
+        "next": "Weiter",
+        "close": "Schließen",
+        "steps": [
+            "Willkommen",
+            "Sprache",
+            "Internet",
+            "Festplatte",
+            "Desktop",
+            "Window Manager",
+            "Shell",
+            "Benutzer",
+            "Installieren"
+        ],
+        "installing_note": "Installation",
+        "done_note": "Fertig",
+        "s0_title": "Sprache und Region",
+        "s0_lead": "",
+        "language": "Systemsprache",
+        "timezone": "Zeitzone",
         "s1_title": "Tastaturlayout",
         "s1_lead": "Wähle das Layout, das zu deiner physischen Tastatur passt.",
         "keyboard": "Tastaturlayout",
-        "kb_helper": "Du kannst das Layout später in den Systemeinstellungen ändern.",
-        "kb_notice": "Aktuelle Auswahl wird für die Installation übernommen.",
-        "s2_title": "Mit dem Netzwerk verbinden",
-        "s2_lead": "Eine Internetverbindung wird benötigt, um LIGHT OS während der Installation herunterzuladen.",
-        "wifi": "WLAN", "wifi_d": "Mit einem drahtlosen Netzwerk verbinden",
-        "eth": "Ethernet", "eth_d": "Kabelgebundene Verbindung verwenden",
-        "ssid": "WLAN-Netzwerk", "password": "Passwort", "wifi_pw": "WLAN-Passwort",
-        "connect": "Verbinden", "scan": "Neu suchen", "scanning": "Suche Netzwerke …",
-        "eth_note": "Schließe ein Netzwerkkabel an. Die Verbindung wird automatisch hergestellt.",
+        "s2_title": "Internet",
+        "s2_lead": "Für die Installation wird eine Verbindung gebraucht.",
+        "wifi": "WLAN",
+        "wifi_d": "Drahtlos",
+        "eth": "Ethernet",
+        "eth_d": "Mit Kabel",
+        "ssid": "WLAN-Netzwerk",
+        "password": "Passwort",
+        "wifi_pw": "WLAN-Passwort",
+        "connect": "Verbinden",
+        "scan": "Neu suchen",
+        "scanning": "Suche Netzwerke …",
+        "eth_note": "Kabel einstecken. Die Verbindung startet von selbst.",
         "eth_test": "Verbindung testen",
-        "connected": "Verbunden", "disconnected": "Nicht verbunden", "checking": "Prüfe Verbindung …",
-        "no_wifi": "Keine WLAN-Netzwerke gefunden", "secured": "gesichert", "open": "offen",
+        "connected": "Verbunden",
+        "disconnected": "Nicht verbunden",
+        "checking": "Prüfe Verbindung …",
+        "no_wifi": "Keine WLAN-Netzwerke gefunden",
+        "secured": "gesichert",
+        "open": "offen",
         "wifi_fail": "Verbindung zum WLAN fehlgeschlagen.",
         "net_need": "Bitte zuerst mit dem Internet verbinden.",
-        "de_title": "Desktop-Umgebung auswählen",
-        "de_lead": "Wähle die Oberfläche, mit der du LIGHT OS bedienst. Sie wird vollständig installiert.",
-        "wm_title": "Window Manager auswählen",
-        "wm_lead": "Wähle zusätzlich einen Window Manager. Du kannst ihn beim Anmelden neben deiner "
-                   "Desktop-Umgebung auswählen.",
-        "wm_none": "Kein zusätzlicher Window Manager",
-        "wm_none_d": "Nur die gewählte Desktop-Umgebung verwenden.",
-        "s4_title": "Benutzerkonto erstellen",
-        "s4_lead": "Lege den lokalen Benutzer an, mit dem du dich später bei LIGHT OS anmeldest.",
-        "fullname": "Vollständiger Name", "fullname_ph": "Dein Name",
-        "username": "Benutzername", "username_ph": "z. B. lightuser",
-        "username_h": "Nur Kleinbuchstaben, Zahlen, Bindestriche und Unterstriche.",
-        "password2": "Passwort wiederholen", "password2_ph": "Passwort bestätigen",
+        "de_title": "Desktop wählen",
+        "de_lead": "",
+        "wm_title": "Window Manager wählen",
+        "wm_lead": "",
+        "s4_title": "Benutzer anlegen",
+        "s4_lead": "",
+        "fullname": "Vollständiger Name",
+        "fullname_ph": "Dein Name",
+        "username": "Benutzername",
+        "username_ph": "z. B. lightuser",
+        "username_h": "Kleinbuchstaben, Zahlen, - und _",
+        "password2": "Passwort wiederholen",
+        "password2_ph": "Passwort bestätigen",
         "pw_ph": "Passwort",
         "err_name": "Bitte gib deinen Namen ein.",
         "err_name_bad": "Der Name darf keinen Doppelpunkt enthalten.",
-        "err_user": "Der Benutzername muss 2–24 Zeichen lang sein, mit einem Kleinbuchstaben beginnen "
-                    "und darf nur Kleinbuchstaben, Zahlen, - oder _ enthalten.",
+        "err_user": "Der Benutzername muss 2–24 Zeichen lang sein, mit einem Kleinbuchstaben beginnen und darf nur Kleinbuchstaben, Zahlen, - oder _ enthalten.",
         "err_pw_short": "Das Passwort muss mindestens 6 Zeichen lang sein.",
         "err_pw_match": "Die Passwörter stimmen nicht überein.",
-        "s5_title": "Festplatte und Partitionierung", "s5_lead": "Wähle das Laufwerk und das Dateisystem für LIGHT OS.",
-        "disk": "Ziellaufwerk", "fs": "Dateisystem",
-        "mode_erase": "Gesamtes Laufwerk verwenden",
-        "mode_erase_d": "LIGHT OS verwendet das ausgewählte Laufwerk. Vorhandene Daten werden gelöscht.",
-        "mode_manual": "Manuelle Partitionierung", "mode_manual_d": "Noch nicht verfügbar.",
-        "disk_warn": "<b>Achtung:</b> Alle Daten auf dem gewählten Laufwerk werden gelöscht.",
+        "s5_title": "Festplatte",
+        "s5_lead": "",
+        "disk": "Ziellaufwerk",
+        "mode_erase": "Ganze Festplatte verwenden",
+        "mode_erase_d": "Alle Daten darauf werden gelöscht.",
         "no_disk": "Kein installierbares Laufwerk gefunden.",
-        "s6_title": "Alles bereit?",
-        "s6_lead": "Überprüfe deine Einstellungen, bevor LIGHT OS installiert wird.",
-        "r_language": "Sprache", "r_timezone": "Zeitzone", "r_keyboard": "Tastaturlayout",
-        "r_network": "Netzwerk", "r_de": "Desktop-Umgebung", "r_wm": "Window Manager", "r_user": "Benutzer",
-        "r_disk": "Laufwerk", "r_fs": "Dateisystem",
-        "wifi_state": "WLAN · {s}", "eth_state": "Ethernet · {s}",
-        "sum_warn": "<b>Achtung:</b> Mit dem Start wird das Laufwerk <b>{disk}</b> vollständig gelöscht.",
-        "install_btn": "LIGHT OS installieren",
-        "s7_eyebrow": "Installation läuft", "s7_title": "LIGHT OS wird eingerichtet.",
-        "s7_lead": "Die Installation läuft. Dieses Fenster bleibt geöffnet, bis der Vorgang abgeschlossen ist.",
-        "s7_warn": "Bitte schalte den Computer während der Installation nicht aus.",
-        "s7_prep": "Installation wird vorbereitet …", "log_start": "LIGHT OS Installer gestartet",
-        "fail_eyebrow": "Fehler", "fail_title": "Installation fehlgeschlagen.",
-        "fail_lead": "Der Installer wurde mit Code {code} beendet. Details stehen im Log unten. "
-                     "Du kannst zurückgehen und es erneut versuchen.",
-        "s8_eyebrow": "Abgeschlossen", "s8_title": "LIGHT OS ist bereit.",
-        "s8_lead": "Die Installation wurde erfolgreich abgeschlossen. Entferne den USB-Stick und starte den Computer neu.",
-        "r_system": "System", "r_status": "Status", "ok": "Erfolgreich installiert",
-        "reboot": "Neustart",
+        "s6_title": "Zusammenfassung",
+        "s6_lead": "Stimmt alles?",
+        "r_language": "Sprache",
+        "r_timezone": "Zeitzone",
+        "r_keyboard": "Tastaturlayout",
+        "r_network": "Netzwerk",
+        "r_de": "Desktop-Umgebung",
+        "r_wm": "Window Manager",
+        "r_user": "Benutzer",
+        "r_disk": "Laufwerk",
+        "wifi_state": "WLAN · {s}",
+        "eth_state": "Ethernet · {s}",
+        "sum_warn": "Die Festplatte <b>{disk}</b> wird gelöscht.",
+        "install_btn": "Installieren",
+        "s7_eyebrow": "Installation läuft",
+        "s7_title": "Installation läuft",
+        "s7_lead": "",
+        "s7_warn": "Bitte den Computer nicht ausschalten.",
+        "s7_prep": "Installation wird vorbereitet …",
+        "log_start": "LIGHT OS Installer gestartet",
+        "fail_eyebrow": "Fehler",
+        "fail_title": "Installation fehlgeschlagen.",
+        "fail_lead": "Fehlercode {code}. Details stehen im Log.",
+        "s8_eyebrow": "Abgeschlossen",
+        "s8_title": "Fertig",
+        "s8_lead": "Entferne den USB-Stick und starte neu.",
+        "r_system": "System",
+        "r_status": "Status",
+        "ok": "Erfolgreich installiert",
+        "reboot": "Neustart"
     },
     "en": {
-        "w_title": "Welcome to LIGHT OS",
-        "w_lead": "A lean operating system based on Arch. Set everything up in a few steps.",
-        "w1_t": "Arch-based", "w1_d": "Current packages and the whole Arch ecosystem.",
-        "w2_t": "Your interface", "w2_d": "Choose your desktop environment and window manager.",
-        "w3_t": "Set up quickly", "w3_d": "A few steps, a progress display and everything at a glance.",
+        "w_title": "Welcome to Light OS",
+        "w_lead": "The installation only takes a few minutes.",
+        "w1_t": "Settings",
+        "w1_d": "Language, internet, drive, interface",
+        "w2_t": "User",
+        "w2_d": "Set a name and password",
+        "w3_t": "Install",
+        "w3_d": "Then restart",
         "start": "Start installation",
         "de_none": "No desktop environment",
-        "de_none_d": "Only a window manager with its own shell, in the next step.",
+        "de_none_d": "Window manager with its own shell",
         "shell_title": "Choose a shell",
-        "shell_lead": "Choose the shell for {wm}. Unavailable entries are greyed out.",
-        "shell_aur": "<b>Note:</b> This shell is built from the AUR. It takes much longer "
-                     "and needs a lot of RAM.",
+        "shell_lead": "For {wm}",
+        "shell_aur": "Built during the installation, takes longer.",
         "r_shell": "Shell",
-        "hostname": "Computer name", "hostname_ph": "e.g. lightos",
-        "hostname_h": "Letters, digits and hyphens only.",
+        "hostname": "Computer name",
+        "hostname_ph": "e.g. lightos",
+        "hostname_h": "Letters, digits and -",
         "err_host": "The computer name may only contain letters, digits and hyphens.",
         "r_host": "Computer name",
-        "setup": "Setup", "back": "Back", "next": "Next", "close": "Close",
-        "steps": ["Welcome", "Region & Language", "Internet", "Installation", "Desktop environment",
-                  "Window manager", "Shell", "User setup", "Install"],
-        "installing_note": "Installation", "done_note": "Done",
-        "s0_title": "Region and language",
-        "s0_lead": "Choose the language, keyboard layout and timezone for your LIGHT OS installation.",
-        "language": "System language", "timezone": "Timezone",
+        "setup": "Setup",
+        "back": "Back",
+        "next": "Next",
+        "close": "Close",
+        "steps": [
+            "Welcome",
+            "Language",
+            "Internet",
+            "Drive",
+            "Desktop",
+            "Window manager",
+            "Shell",
+            "User",
+            "Install"
+        ],
+        "installing_note": "Installation",
+        "done_note": "Done",
+        "s0_title": "Language and region",
+        "s0_lead": "",
+        "language": "System language",
+        "timezone": "Timezone",
         "s1_title": "Keyboard layout",
         "s1_lead": "Choose the layout that matches your physical keyboard.",
         "keyboard": "Keyboard layout",
-        "kb_helper": "You can change the layout later in the system settings.",
-        "kb_notice": "The current selection is used for the installation.",
-        "s2_title": "Connect to the network",
-        "s2_lead": "An internet connection is required to download LIGHT OS during the installation.",
-        "wifi": "Wi-Fi", "wifi_d": "Connect to a wireless network",
-        "eth": "Ethernet", "eth_d": "Use a wired connection",
-        "ssid": "Wi-Fi network", "password": "Password", "wifi_pw": "Wi-Fi password",
-        "connect": "Connect", "scan": "Scan again", "scanning": "Scanning networks …",
-        "eth_note": "Plug in a network cable. The connection is set up automatically.",
+        "s2_title": "Internet",
+        "s2_lead": "A connection is needed for the installation.",
+        "wifi": "Wi-Fi",
+        "wifi_d": "Wireless",
+        "eth": "Ethernet",
+        "eth_d": "With cable",
+        "ssid": "Wi-Fi network",
+        "password": "Password",
+        "wifi_pw": "Wi-Fi password",
+        "connect": "Connect",
+        "scan": "Scan again",
+        "scanning": "Scanning networks …",
+        "eth_note": "Plug in the cable. The connection starts by itself.",
         "eth_test": "Test connection",
-        "connected": "Connected", "disconnected": "Not connected", "checking": "Checking connection …",
-        "no_wifi": "No Wi-Fi networks found", "secured": "secured", "open": "open",
+        "connected": "Connected",
+        "disconnected": "Not connected",
+        "checking": "Checking connection …",
+        "no_wifi": "No Wi-Fi networks found",
+        "secured": "secured",
+        "open": "open",
         "wifi_fail": "Could not connect to the Wi-Fi network.",
         "net_need": "Please connect to the internet first.",
-        "de_title": "Choose a desktop environment",
-        "de_lead": "Choose the interface you use to operate LIGHT OS. It is installed completely.",
+        "de_title": "Choose a desktop",
+        "de_lead": "",
         "wm_title": "Choose a window manager",
-        "wm_lead": "Optionally add a window manager. You can pick it at the login screen next to "
-                   "your desktop environment.",
-        "wm_none": "No additional window manager",
-        "wm_none_d": "Use only the chosen desktop environment.",
-        "s4_title": "Create user account",
-        "s4_lead": "Create the local user you will use to sign in to LIGHT OS.",
-        "fullname": "Full name", "fullname_ph": "Your name",
-        "username": "Username", "username_ph": "e.g. lightuser",
-        "username_h": "Lowercase letters, digits, hyphens and underscores only.",
-        "password2": "Repeat password", "password2_ph": "Confirm password",
+        "wm_lead": "",
+        "s4_title": "Create user",
+        "s4_lead": "",
+        "fullname": "Full name",
+        "fullname_ph": "Your name",
+        "username": "Username",
+        "username_ph": "e.g. lightuser",
+        "username_h": "Lowercase letters, digits, - and _",
+        "password2": "Repeat password",
+        "password2_ph": "Confirm password",
         "pw_ph": "Password",
         "err_name": "Please enter your name.",
         "err_name_bad": "The name must not contain a colon.",
-        "err_user": "The username must be 2–24 characters, start with a lowercase letter "
-                    "and contain only lowercase letters, digits, - or _.",
+        "err_user": "The username must be 2–24 characters, start with a lowercase letter and contain only lowercase letters, digits, - or _.",
         "err_pw_short": "The password must be at least 6 characters long.",
         "err_pw_match": "The passwords do not match.",
-        "s5_title": "Drive and partitioning", "s5_lead": "Choose the drive and the filesystem for LIGHT OS.",
-        "disk": "Target drive", "fs": "Filesystem",
-        "mode_erase": "Use the entire drive",
-        "mode_erase_d": "LIGHT OS uses the selected drive. Existing data will be erased.",
-        "mode_manual": "Manual partitioning", "mode_manual_d": "Not available yet.",
-        "disk_warn": "<b>Warning:</b> All data on the selected drive will be erased.",
+        "s5_title": "Drive",
+        "s5_lead": "",
+        "disk": "Target drive",
+        "mode_erase": "Use the whole drive",
+        "mode_erase_d": "All data on it will be erased.",
         "no_disk": "No installable drive found.",
-        "s6_title": "Ready?",
-        "s6_lead": "Review your settings before LIGHT OS is installed.",
-        "r_language": "Language", "r_timezone": "Timezone", "r_keyboard": "Keyboard layout",
-        "r_network": "Network", "r_de": "Desktop environment", "r_wm": "Window manager", "r_user": "User",
-        "r_disk": "Drive", "r_fs": "Filesystem",
-        "wifi_state": "Wi-Fi · {s}", "eth_state": "Ethernet · {s}",
-        "sum_warn": "<b>Warning:</b> Starting will completely erase the drive <b>{disk}</b>.",
-        "install_btn": "Install LIGHT OS",
-        "s7_eyebrow": "Installing", "s7_title": "LIGHT OS is being set up.",
-        "s7_lead": "The installation is running. This window stays open until it has finished.",
-        "s7_warn": "Please do not turn off the computer during the installation.",
-        "s7_prep": "Preparing installation …", "log_start": "LIGHT OS installer started",
-        "fail_eyebrow": "Error", "fail_title": "Installation failed.",
-        "fail_lead": "The installer exited with code {code}. Details are in the log below. "
-                     "You can go back and try again.",
-        "s8_eyebrow": "Done", "s8_title": "LIGHT OS is ready.",
-        "s8_lead": "The installation completed successfully. Remove the USB stick and restart the computer.",
-        "r_system": "System", "r_status": "Status", "ok": "Successfully installed",
-        "reboot": "Restart",
-    },
+        "s6_title": "Summary",
+        "s6_lead": "Everything correct?",
+        "r_language": "Language",
+        "r_timezone": "Timezone",
+        "r_keyboard": "Keyboard layout",
+        "r_network": "Network",
+        "r_de": "Desktop environment",
+        "r_wm": "Window manager",
+        "r_user": "User",
+        "r_disk": "Drive",
+        "wifi_state": "Wi-Fi · {s}",
+        "eth_state": "Ethernet · {s}",
+        "sum_warn": "The drive <b>{disk}</b> will be erased.",
+        "install_btn": "Install",
+        "s7_eyebrow": "Installing",
+        "s7_title": "Installing",
+        "s7_lead": "",
+        "s7_warn": "Please do not turn off the computer.",
+        "s7_prep": "Preparing installation …",
+        "log_start": "LIGHT OS installer started",
+        "fail_eyebrow": "Error",
+        "fail_title": "Installation failed.",
+        "fail_lead": "Error code {code}. Details are in the log.",
+        "s8_eyebrow": "Done",
+        "s8_title": "Done",
+        "s8_lead": "Remove the USB stick and restart.",
+        "r_system": "System",
+        "r_status": "Status",
+        "ok": "Successfully installed",
+        "reboot": "Restart"
+    }
 }
 
 
@@ -647,7 +676,7 @@ class Installer(QWidget):
             "language": "Deutsch", "timezone": tz, "keyboard": "de",
             "net": "wifi", "de": "xfce", "shell": "", "wm": "none",
             "fullname": "", "username": "", "password": "", "password2": "", "hostname": "lightos",
-            "disk": None, "fs": "ext4",
+            "disk": None, "fs": "btrfs",
         }
         self.step = 0
         self.render_id = 0
@@ -675,34 +704,33 @@ class Installer(QWidget):
         return next(d[1] for d in DES if d[0] == self.cfg["de"])
 
     def shell_label(self):
-        if self.cfg["wm"] == "none":
+        if not self.has_wm_steps():
             return "—"
         for o in SHELL_OPTS.get(self.cfg["wm"], []):
             if o[0] == self.cfg["shell"]:
                 return o[1]
         return "—"
 
-    def has_shell_step(self):
-        return self.cfg["wm"] != "none"
+    def has_wm_steps(self):
+        """Window manager and shell are only offered without a desktop environment."""
+        return self.cfg["de"] == "none"
 
     def total(self):
-        return 9 if self.has_shell_step() else 8
+        return 9 if self.has_wm_steps() else 7
 
     def pos(self, step):
-        """1-based position shown to the user (the shell step is skipped without a window manager)."""
-        return step + 1 if (step <= 6 or self.has_shell_step()) else step
+        """Number shown to the user (window manager and shell are skipped with a desktop)."""
+        return step + 1 if (step <= 4 or self.has_wm_steps()) else step - 1
 
     def next_step(self, cur):
-        n = cur + 1
-        return 7 if n == 6 and not self.has_shell_step() else n
+        return 7 if cur == 4 and not self.has_wm_steps() else cur + 1
 
     def prev_step(self, cur):
-        p = cur - 1
-        return 5 if p == 6 and not self.has_shell_step() else p
+        return 4 if cur == 7 and not self.has_wm_steps() else cur - 1
 
     def wm_label(self):
-        if self.cfg["wm"] == "none":
-            return self.t("wm_none")
+        if not self.has_wm_steps():
+            return "—"
         return next(w[1] for w in WMS if w[0] == self.cfg["wm"])
 
     # ---------- installer card ----------
@@ -819,7 +847,8 @@ class Installer(QWidget):
         self.body.addWidget(spaced(mklabel(eb.upper(), "eyebrow", wrap=False), px(1.4)))
         h1 = mklabel(title, "h1")
         self.body.addWidget(h1)
-        self.body.addWidget(mklabel(lead, "lead"))
+        if lead:
+            self.body.addWidget(mklabel(lead, "lead"))
         self.body.addSpacing(px(14))
         return h1
 
@@ -886,7 +915,7 @@ class Installer(QWidget):
     # ---------- step 0: welcome ----------
     def step_0(self):
         self.head(1, self.t("w_title"), self.t("w_lead"))
-        for icon, k in (("◈", "w1"), ("❖", "w2"), ("⌁", "w3")):
+        for icon, k in (("1", "w1"), ("2", "w2"), ("3", "w3")):
             self.body.addWidget(info_row(icon, self.t(k + "_t"), self.t(k + "_d")))
         self.set_footer(f"LIGHT OS · {self.t('steps')[0]}", None, self.t("start"), lambda: self.go(1))
 
@@ -908,18 +937,9 @@ class Installer(QWidget):
             kb.addItem(lde if de else len_, kid)
         kb.setCurrentIndex(kb.findData(self.cfg["keyboard"]))
         self.grid([(field(self.t("language"), lang), False), (field(self.t("timezone"), tz), False),
-                   (field(self.t("keyboard"), kb, self.t("kb_helper")), True)])
-        self.body.addSpacing(px(6))
-        note = notice("⌨", "")
-        kb_note = note.findChildren(QLabel)[1]
-        self.body.addWidget(note)
-
-        def update():
-            self.cfg["keyboard"] = kb.currentData()
-            kind = next(k[5] for k in KEYBOARDS if k[0] == self.cfg["keyboard"])
-            kb_note.setText(f"<b style='color:#d8dde3'>{kind}</b> · {self.t('kb_notice')}")
-        kb.currentIndexChanged.connect(update)
-        update()
+                   (field(self.t("keyboard"), kb), True)])
+        self.cfg["keyboard"] = kb.currentData()
+        kb.currentIndexChanged.connect(lambda _i: self.cfg.__setitem__("keyboard", kb.currentData()))
         self.nav(validate=False)
 
     def on_language(self, idx):
@@ -1062,12 +1082,8 @@ class Installer(QWidget):
     def step_5(self):
         self.head(6, self.t("wm_title"), self.t("wm_lead"))
         de = self.cfg["language"] == "Deutsch"
-        if self.cfg["de"] == "none" and self.cfg["wm"] == "none":
-            self.cfg["wm"] = "hyprland"  # without a desktop environment a window manager is required
-        if self.cfg["de"] != "none":
-            none = OptionCard("∅", self.t("wm_none"), self.t("wm_none_d"), selected=self.cfg["wm"] == "none")
-            none.clicked.connect(lambda _=False: self.set_wm("none"))
-            self.body.addWidget(none)
+        if self.cfg["wm"] == "none":
+            self.cfg["wm"] = "hyprland"  # a window manager is required here
         for wid, name, icon, d_de, d_en in WMS:
             card = OptionCard(icon, name, d_de if de else d_en, selected=self.cfg["wm"] == wid)
             card.clicked.connect(lambda _=False, w=wid: self.set_wm(w))
@@ -1138,17 +1154,9 @@ class Installer(QWidget):
             disk.setCurrentIndex(disk.findData(self.cfg["disk"]))
         self.cfg["disk"] = disk.currentData()
         disk.currentIndexChanged.connect(lambda _i: self.cfg.__setitem__("disk", disk.currentData()))
-        fs = QComboBox()
-        fs.addItems(FILESYSTEMS)
-        fs.setCurrentText(self.cfg["fs"])
-        fs.currentTextChanged.connect(lambda s: self.cfg.__setitem__("fs", s))
-        self.grid([(field(self.t("disk"), disk), False), (field(self.t("fs"), fs), False)])
+        self.body.addWidget(field(self.t("disk"), disk))
         self.body.addSpacing(px(4))
         self.body.addWidget(OptionCard("▤", self.t("mode_erase"), self.t("mode_erase_d"), selected=True))
-        self.body.addWidget(OptionCard("⚙", self.t("mode_manual"), self.t("mode_manual_d"),
-                                       selected=False, enabled=False))
-        self.body.addSpacing(px(4))
-        self.body.addWidget(notice("!", self.t("disk_warn")))
         self.nav()
 
     # ---------- step 6: summary ----------
@@ -1172,12 +1180,11 @@ class Installer(QWidget):
             (self.t("r_keyboard"), kb[1] if de else kb[2], None),
             (self.t("r_network"), net, None),
             (self.t("r_de"), self.de_label(), None),
-            (self.t("r_wm"), wm_name, None),
-            (self.t("r_shell"), self.shell_label(), None),
+            *(((self.t("r_wm"), wm_name, None), (self.t("r_shell"), self.shell_label(), None))
+              if self.has_wm_steps() else ()),
             (self.t("r_user"), c["username"], None),
             (self.t("r_host"), c["hostname"], None),
             (self.t("r_disk"), (c["disk"] or ""), None),
-            (self.t("r_fs"), c["fs"], None),
         ]))
         self.set_footer(f"LIGHT OS · {self.t('steps')[8]}", lambda: self.go(7),
                         self.t("install_btn"), self.start_install)
@@ -1232,10 +1239,10 @@ class Installer(QWidget):
         locale = next(l[1] for l in LANGUAGES if l[0] == c["language"])
         kb = next(k for k in KEYBOARDS if k[0] == c["keyboard"])
         return {
-            "disk": c["disk"], "fs": c["fs"], "zram": True, "hostname": c["hostname"],
+            "disk": c["disk"], "fs": "btrfs", "zram": True, "hostname": c["hostname"],
             "timezone": c["timezone"], "locale": locale, "keymap": kb[3], "xkb": kb[4],
             "fullname": c["fullname"].strip(), "username": c["username"],
-            "password": c["password"], "wm": c["wm"], "de": c["de"], "shell": c["shell"] if c["wm"] != "none" else "",
+            "password": c["password"], "wm": c["wm"] if c["de"] == "none" else "none", "de": c["de"], "shell": c["shell"] if c["de"] == "none" else "",
         }
 
     def start_install(self):

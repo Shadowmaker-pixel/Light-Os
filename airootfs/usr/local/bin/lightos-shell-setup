@@ -24,7 +24,7 @@ case "$WM" in
   niri)     NCONF="$CFG/niri/config.kdl";    seed /usr/share/doc/niri/default-config.kdl "$NCONF" || true ;;
   sway)     SCONF="$CFG/sway/config";        seed /etc/sway/config "$SCONF" || true
             # drop the built-in swaybar when another bar takes over
-            [ "$SHELL_ID" = dms ] && [ -f "$SCONF" ] && sed -i '/^bar {/,/^}/d' "$SCONF" || true ;;
+            case "$SHELL_ID" in dms|noctalia|nwg-shell|eww) [ -f "$SCONF" ] && sed -i '/^bar {/,/^}/d' "$SCONF" || true ;; esac ;;
   i3)       ICONF="$CFG/i3/config";          seed /etc/i3/config "$ICONF" || true ;;
   openbox)  mkdir -p "$CFG/openbox"
             for f in rc.xml menu.xml autostart environment; do
@@ -68,6 +68,60 @@ case "$WM/$SHELL_ID" in
     ;;
   */dms)
     autostart "dms run"
+    ;;
+  */noctalia)
+    autostart "noctalia"
+    ;;
+  hyprland/illogical-impulse)
+    git clone --depth 1 https://github.com/end-4/dots-hyprland "$HOME/.local/share/dots-hyprland"
+    (cd "$HOME/.local/share/dots-hyprland" && ./setup install -f)
+    ;;
+  sway/nwg-shell)
+    autostart "nwg-panel"
+    add "$SCONF" 'bindsym $mod+d exec nwg-drawer'
+    ;;
+  */eww)
+    mkdir -p "$CFG/eww"
+    cat > "$CFG/eww/eww.yuck" <<'YUCK'
+(defpoll time :interval "10s" "date '+%a %d %b   %H:%M'")
+(defwindow bar
+  :monitor 0
+  :geometry (geometry :x "0%" :y "0%" :width "100%" :height "30px" :anchor "top center")
+  :stacking "fg"
+  :exclusive true
+  :windowtype "dock"
+  (centerbox :class "bar"
+    (label :halign "start" :text " Light OS")
+    (label :text time)
+    (label :halign "end" :text "")))
+YUCK
+    cat > "$CFG/eww/eww.scss" <<'SCSS'
+* { all: unset; font-family: "Inter", sans-serif; font-size: 13px; }
+.bar { background: #101114; color: #f4f5f7; padding: 0 12px; }
+SCSS
+    [ "$WM" = i3 ] && drop_i3_bar
+    autostart "eww open bar"; launcher_key
+    ;;
+  bspwm/lemonbar)
+    mkdir -p "$CFG/lemonbar"
+    cat > "$CFG/lemonbar/run.sh" <<'LBAR'
+#!/bin/sh
+while :; do
+  printf '%%{l} Light OS%%{c}%s\n' "$(date '+%a %d %b   %H:%M')"
+  sleep 20
+done | lemonbar -p -g x26 -B '#101114' -F '#f4f5f7'
+LBAR
+    chmod +x "$CFG/lemonbar/run.sh"
+    autostart "$CFG/lemonbar/run.sh"; launcher_key
+    ;;
+  i3/regolith)
+    autostart "picom"; launcher_key
+    ;;
+  openbox/mabox)
+    autostart "tint2"; autostart "plank"; autostart "conky"; launcher_key
+    ;;
+  openbox/bunsenlabs|openbox/crunchbangpp)
+    autostart "tint2"; autostart "conky"; launcher_key
     ;;
   niri/inir)
     git clone --depth 1 https://github.com/snowarch/inir "$HOME/.local/share/inir"

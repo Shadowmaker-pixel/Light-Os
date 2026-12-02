@@ -59,6 +59,9 @@ case "$DE" in
 esac
 if [ "$DE" = none ] && [ "$WM" = none ]; then die "no desktop environment needs a window manager"; fi
 
+# a desktop environment brings its own session: no extra window manager or shell then
+if [ "$DE" != none ]; then WM=none; SHELL_CHOICE=""; fi
+
 # optional extra window manager -> packages (terminal + launcher so it is usable out of the box)
 case "$WM" in
   none)     WM_PKGS=() ;;
@@ -72,26 +75,40 @@ case "$WM" in
 esac
 
 # shell for the window manager -> extra packages, AUR needed?, session override
-SHELL_PKGS=(); NEED_AUR=0; SHELL_ID=""
+SHELL_PKGS=(); AUR_PKGS=(); NEED_AUR=0; SHELL_ID=""
 if [ "$WM" != none ]; then
   SHELL_ID="$SHELL_CHOICE"
   case "$WM/$SHELL_ID" in
-    hyprland/caelestia) SHELL_PKGS=(xdg-desktop-portal-hyprland foot fish); NEED_AUR=1 ;;
+    hyprland/noctalia)  SHELL_PKGS=(xdg-desktop-portal-hyprland noctalia) ;;
+    hyprland/caelestia) SHELL_PKGS=(xdg-desktop-portal-hyprland foot fish); AUR_PKGS=(caelestia-shell caelestia-cli) ;;
     hyprland/dms)       SHELL_PKGS=(xdg-desktop-portal-hyprland dux-shell) ;;
+    hyprland/illogical-impulse) SHELL_PKGS=(xdg-desktop-portal-hyprland); NEED_AUR=1 ;;
+    niri/noctalia)      SHELL_PKGS=(noctalia) ;;
     niri/dms)           SHELL_PKGS=(dux-shell) ;;
-    niri/inir)          SHELL_PKGS=(); NEED_AUR=1 ;;
+    niri/inir)          NEED_AUR=1 ;;
     sway/dms)           SHELL_PKGS=(dux-shell) ;;
+    sway/noctalia)      SHELL_PKGS=(noctalia) ;;
+    sway/nwg-shell)     AUR_PKGS=(nwg-shell) ;;
     sway/waybar-rofi-swaync) SHELL_PKGS=(waybar rofi swaync) ;;
+    sway/eww)           AUR_PKGS=(eww) ;;
+    i3/regolith)        SHELL_PKGS=(rofi picom feh lxappearance thunar) ;;
     i3/polybar-rofi)    SHELL_PKGS=(polybar rofi) ;;
+    i3/eww)             AUR_PKGS=(eww) ;;
     i3/tint2-rofi)      SHELL_PKGS=(tint2 rofi) ;;
     i3/xfce-components) SHELL_PKGS=(xfce4-panel xfce4-settings xfdesktop thunar xfce4-terminal) ;;
     openbox/lxde)       SHELL_PKGS=(lxde); [ "$DE" = none ] && SESSION_NAME=LXDE ;;
+    openbox/mabox)      SHELL_PKGS=(tint2 conky plank rofi lxappearance obconf thunar) ;;
+    openbox/bunsenlabs) SHELL_PKGS=(tint2 conky feh rofi lxappearance obconf thunar) ;;
+    openbox/crunchbangpp) SHELL_PKGS=(tint2 conky feh rofi lxappearance obconf thunar geany) ;;
     openbox/tint2-rofi) SHELL_PKGS=(tint2 rofi) ;;
     bspwm/polybar-rofi) SHELL_PKGS=(polybar rofi) ;;
+    bspwm/eww)          AUR_PKGS=(eww) ;;
     bspwm/tint2-rofi)   SHELL_PKGS=(tint2 rofi) ;;
-    bspwm/none)         SHELL_PKGS=() ;;
+    bspwm/lemonbar)     AUR_PKGS=(lemonbar) ;;
+    bspwm/none)         ;;
     *) die "invalid shell for $WM: $SHELL_ID" ;;
   esac
+  if [ "${#AUR_PKGS[@]}" -gt 0 ]; then NEED_AUR=1; fi
 fi
 
 [ -f "$PKGLIST" ] || die "package list missing: $PKGLIST"
@@ -245,8 +262,8 @@ if [ "$WM" != none ]; then
       mkdir -p \"\$BUILDDIR\" ~/.cache/aur && cd ~/.cache/aur
       git clone https://aur.archlinux.org/paru-bin.git
       (cd paru-bin && makepkg -si --noconfirm --needed)
-      if [ '$WM/$SHELL_ID' = hyprland/caelestia ]; then
-        paru -S --noconfirm --needed --skipreview caelestia-shell caelestia-cli
+      if [ ${#AUR_PKGS[@]} -gt 0 ]; then
+        paru -S --noconfirm --needed --skipreview ${AUR_PKGS[*]}
       fi
     fi
     /usr/local/bin/lightos-shell-setup '$WM' '$SHELL_ID'
