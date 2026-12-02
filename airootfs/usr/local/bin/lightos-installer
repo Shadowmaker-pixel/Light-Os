@@ -100,12 +100,70 @@ DES = [
      "Klassischer Desktop im Stil von GNOME 2.",
      "Classic desktop in the style of GNOME 2."),
 ]
-# custom shells (no classic desktop); id, name, icon, description de, description en
-SHELLS = [
-    ("caelestia", "Caelestia", "✺",
-     "Eigene Shell auf Basis von Quickshell, läuft auf Hyprland.",
-     "Custom shell built on Quickshell, runs on Hyprland."),
-]
+# Shell / panel setups per window manager.
+# (id, name, description de, description en, installable)
+SOON = ("Noch nicht verfügbar.", "Not available yet.")
+DISTRO = ("Eigene Distribution, nicht als Shell installierbar.",
+          "A distribution of its own, not installable as a shell.")
+SHELL_OPTS = {
+    "hyprland": [
+        ("noctalia", "Noctalia Shell", *SOON, False),
+        ("caelestia", "Caelestia Shell", "Quickshell-Shell mit eigener Hyprland-Konfiguration.",
+         "Quickshell-based shell with its own Hyprland setup.", True),
+        ("dms", "DankMaterialShell", "Quickshell-Shell im Material-3-Design.",
+         "Quickshell-based shell with Material 3 design.", True),
+        ("illogical-impulse", "Illogical Impulse", *SOON, False),
+        ("serpantinum", "Serpantinum", *SOON, False),
+    ],
+    "niri": [
+        ("noctalia", "Noctalia Shell", *SOON, False),
+        ("dms", "DankMaterialShell", "Quickshell-Shell im Material-3-Design.",
+         "Quickshell-based shell with Material 3 design.", True),
+        ("inir", "iNiR", "Quickshell-Shell für Niri.", "Quickshell-based shell for Niri.", True),
+        ("chromex", "ChromeX", *SOON, False),
+        ("ohmyniri", "Ohmyniri", *SOON, False),
+    ],
+    "sway": [
+        ("dms", "DankMaterialShell", "Quickshell-Shell im Material-3-Design.",
+         "Quickshell-based shell with Material 3 design.", True),
+        ("noctalia", "Noctalia Shell", *SOON, False),
+        ("nwg-shell", "nwg-shell", *SOON, False),
+        ("waybar-rofi-swaync", "Waybar + Rofi + SwayNC",
+         "Leiste, Programmstarter und Benachrichtigungen.",
+         "Bar, application launcher and notifications.", True),
+        ("eww", "Eww", *SOON, False),
+    ],
+    "i3": [
+        ("regolith", "Regolith Desktop", *DISTRO, False),
+        ("polybar-rofi", "i3 + Polybar + Rofi", "Polybar-Leiste und Rofi als Programmstarter.",
+         "Polybar bar with Rofi as application launcher.", True),
+        ("eww", "i3 + Eww", *SOON, False),
+        ("tint2-rofi", "i3 + Tint2 + Rofi", "Schlanke Tint2-Leiste und Rofi.",
+         "Slim Tint2 panel and Rofi.", True),
+        ("xfce-components", "i3 + XFCE Components", "Xfce-Panel, Einstellungen und Dateimanager unter i3.",
+         "Xfce panel, settings and file manager on i3.", True),
+    ],
+    "openbox": [
+        ("lxde", "LXDE", "Klassischer, leichter Desktop auf Openbox.",
+         "Classic, light desktop on Openbox.", True),
+        ("mabox", "Mabox Linux", *DISTRO, False),
+        ("bunsenlabs", "BunsenLabs", *DISTRO, False),
+        ("crunchbangpp", "CrunchBang++", *DISTRO, False),
+        ("tint2-rofi", "Openbox + Tint2 + Rofi", "Schlanke Tint2-Leiste und Rofi.",
+         "Slim Tint2 panel and Rofi.", True),
+    ],
+    "bspwm": [
+        ("polybar-rofi", "bspwm + Polybar + Rofi", "Polybar-Leiste und Rofi als Programmstarter.",
+         "Polybar bar with Rofi as application launcher.", True),
+        ("eww", "bspwm + Eww", *SOON, False),
+        ("tint2-rofi", "bspwm + Tint2 + Rofi", "Schlanke Tint2-Leiste und Rofi.",
+         "Slim Tint2 panel and Rofi.", True),
+        ("lemonbar", "bspwm + Lemonbar", *SOON, False),
+        ("none", "Kein zusätzlicher Desktop", "Nur bspwm, ohne Leiste.", "Only bspwm, without a bar.", True),
+    ],
+}
+# shells that are built from the AUR during installation (slow, needs a lot of RAM)
+LONG_BUILDS = {"hyprland/caelestia", "niri/inir"}
 FILESYSTEMS = ["ext4", "btrfs", "xfs"]
 
 TEXT = {
@@ -116,19 +174,20 @@ TEXT = {
         "w2_t": "Deine Oberfläche", "w2_d": "Wähle Desktop-Umgebung und Window Manager selbst.",
         "w3_t": "Schnell eingerichtet", "w3_d": "Wenige Schritte, Fortschrittsanzeige und alles auf einen Blick.",
         "start": "Installation starten",
-        "de_shell": "Eigene Shell",
-        "de_shell_d": "Kein klassischer Desktop, sondern eine eigene Shell (z. B. Caelestia).",
-        "shell_pick": "Shell auswählen",
-        "shell_note": "<b>Hinweis:</b> Die Shell wird aus dem AUR gebaut. Das dauert deutlich länger "
-                      "und braucht viel Arbeitsspeicher.",
-        "wm_forced": "Die gewählte Shell läuft auf Hyprland, deshalb ist der Window Manager fest vorgegeben.",
+        "de_none": "Keine Desktop-Umgebung",
+        "de_none_d": "Nur ein Window Manager mit eigener Shell, im nächsten Schritt.",
+        "shell_title": "Shell auswählen",
+        "shell_lead": "Wähle die Shell für {wm}. Nicht verfügbare Einträge sind ausgegraut.",
+        "shell_aur": "<b>Hinweis:</b> Diese Shell wird aus dem AUR gebaut. Das dauert deutlich länger "
+                     "und braucht viel Arbeitsspeicher.",
+        "r_shell": "Shell",
         "hostname": "Computername", "hostname_ph": "z. B. lightos",
         "hostname_h": "Nur Buchstaben, Zahlen und Bindestriche.",
         "err_host": "Der Computername darf nur Buchstaben, Zahlen und Bindestriche enthalten.",
         "r_host": "Computername",
         "setup": "Einrichtung", "back": "Zurück", "next": "Weiter", "close": "Schließen",
         "steps": ["Willkommen", "Region & Sprache", "Internet", "Installation", "Desktop-Umgebung",
-                  "Window Manager", "Benutzer", "Installieren"],
+                  "Window Manager", "Shell", "Benutzer", "Installieren"],
         "installing_note": "Installation", "done_note": "Fertig",
         "s0_title": "Region und Sprache",
         "s0_lead": "Wähle Sprache, Tastaturlayout und Zeitzone für deine LIGHT-OS-Installation.",
@@ -204,19 +263,20 @@ TEXT = {
         "w2_t": "Your interface", "w2_d": "Choose your desktop environment and window manager.",
         "w3_t": "Set up quickly", "w3_d": "A few steps, a progress display and everything at a glance.",
         "start": "Start installation",
-        "de_shell": "Custom shell",
-        "de_shell_d": "No classic desktop, but a custom shell (e.g. Caelestia).",
-        "shell_pick": "Choose a shell",
-        "shell_note": "<b>Note:</b> The shell is built from the AUR. This takes much longer "
-                      "and needs a lot of RAM.",
-        "wm_forced": "The chosen shell runs on Hyprland, so the window manager is fixed.",
+        "de_none": "No desktop environment",
+        "de_none_d": "Only a window manager with its own shell, in the next step.",
+        "shell_title": "Choose a shell",
+        "shell_lead": "Choose the shell for {wm}. Unavailable entries are greyed out.",
+        "shell_aur": "<b>Note:</b> This shell is built from the AUR. It takes much longer "
+                     "and needs a lot of RAM.",
+        "r_shell": "Shell",
         "hostname": "Computer name", "hostname_ph": "e.g. lightos",
         "hostname_h": "Letters, digits and hyphens only.",
         "err_host": "The computer name may only contain letters, digits and hyphens.",
         "r_host": "Computer name",
         "setup": "Setup", "back": "Back", "next": "Next", "close": "Close",
         "steps": ["Welcome", "Region & Language", "Internet", "Installation", "Desktop environment",
-                  "Window manager", "User setup", "Install"],
+                  "Window manager", "Shell", "User setup", "Install"],
         "installing_note": "Installation", "done_note": "Done",
         "s0_title": "Region and language",
         "s0_lead": "Choose the language, keyboard layout and timezone for your LIGHT OS installation.",
@@ -342,7 +402,7 @@ QPushButton#option:disabled {{ background: #0a0b0d; border-color: #1f2227; }}
 QPushButton#option QLabel {{ background: transparent; }}
 QLabel#optIcon {{ background: #171a1f; border: 1px solid #343a42; border-radius: {px(9)}px;
     color: #d4eefe; font-size: {px(14)}px; }}
-QLabel#optTitle {{ font-size: {px(11)}px; font-weight: 600; }}
+QLabel#optTitle {{ font-size: {px(11)}px; font-weight: 600; color: #f2f4f7; }}
 QLabel#optDesc {{ font-size: {px(10)}px; color: #858d98; }}
 QFrame#notice {{ background: #17191d; border: 1px solid #2c3036; border-radius: {px(9)}px; }}
 QLabel#noticeText, QLabel#noticeIcon {{ font-size: {px(10)}px; color: #979ea8; }}
@@ -561,6 +621,8 @@ class OptionCard(QPushButton):
         h.addWidget(Radio(selected))
         for lab in self.findChildren(QLabel):
             lab.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            if not enabled and lab.objectName() in ("optTitle", "optDesc"):
+                lab.setStyleSheet("color: #555b64;")
 
 
 def button(text, kind, slot):
@@ -583,7 +645,7 @@ class Installer(QWidget):
         tz = "Europe/Berlin" if "Europe/Berlin" in available_timezones() else "UTC"
         self.cfg = {
             "language": "Deutsch", "timezone": tz, "keyboard": "de",
-            "net": "wifi", "de": "xfce", "shell": "caelestia", "wm": "none",
+            "net": "wifi", "de": "xfce", "shell": "", "wm": "none",
             "fullname": "", "username": "", "password": "", "password2": "", "hostname": "lightos",
             "disk": None, "fs": "ext4",
         }
@@ -608,10 +670,35 @@ class Installer(QWidget):
         return s.format(**kw) if kw else s
 
     def de_label(self):
-        if self.cfg["de"] == "shell":
-            name = next(x[1] for x in SHELLS if x[0] == self.cfg["shell"])
-            return f"{self.t('de_shell')} · {name}"
+        if self.cfg["de"] == "none":
+            return self.t("de_none")
         return next(d[1] for d in DES if d[0] == self.cfg["de"])
+
+    def shell_label(self):
+        if self.cfg["wm"] == "none":
+            return "—"
+        for o in SHELL_OPTS.get(self.cfg["wm"], []):
+            if o[0] == self.cfg["shell"]:
+                return o[1]
+        return "—"
+
+    def has_shell_step(self):
+        return self.cfg["wm"] != "none"
+
+    def total(self):
+        return 9 if self.has_shell_step() else 8
+
+    def pos(self, step):
+        """1-based position shown to the user (the shell step is skipped without a window manager)."""
+        return step + 1 if (step <= 6 or self.has_shell_step()) else step
+
+    def next_step(self, cur):
+        n = cur + 1
+        return 7 if n == 6 and not self.has_shell_step() else n
+
+    def prev_step(self, cur):
+        p = cur - 1
+        return 5 if p == 6 and not self.has_shell_step() else p
 
     def wm_label(self):
         if self.cfg["wm"] == "none":
@@ -654,7 +741,7 @@ class Installer(QWidget):
         sl.setContentsMargins(px(22), px(13), px(22), 0)
         sl.setSpacing(px(5))
         self.segs = []
-        for _ in range(8):
+        for _ in range(9):
             s = QFrame()
             s.setObjectName("seg")
             s.setFixedHeight(px(3))
@@ -702,15 +789,17 @@ class Installer(QWidget):
         self.render()
 
     def chrome(self):
-        steps = self.t("steps")
-        for i, s in enumerate(self.segs):
-            s.setProperty("done", i <= self.step)
-            s.style().unpolish(s)
-            s.style().polish(s)
-        if self.step <= 7:
-            self.stepcount.setText(f"{self.step + 1:02d} / {len(steps):02d}")
+        total = self.total()
+        pos = self.pos(self.step)
+        for i, sg in enumerate(self.segs):
+            sg.setVisible(i < total)
+            sg.setProperty("done", i < pos if self.step <= 8 else True)
+            sg.style().unpolish(sg)
+            sg.style().polish(sg)
+        if self.step <= 8:
+            self.stepcount.setText(f"{pos:02d} / {total:02d}")
         else:
-            self.stepcount.setText(self.t("installing_note" if self.step == 8 else "done_note").upper())
+            self.stepcount.setText(self.t("installing_note" if self.step == 9 else "done_note").upper())
 
     def render(self):
         self.render_id += 1
@@ -719,14 +808,14 @@ class Installer(QWidget):
         self.ui = {}
         self.err = None
         getattr(self, f"step_{self.step}")()
-        if self.step in (1, 2, 3, 4, 5, 6):
+        if self.step in (1, 2, 3, 4, 5, 6, 7):
             self.err = mklabel("", "err")
             self.body.addWidget(self.err)
         self.body.addStretch(1)
         self.scroll.verticalScrollBar().setValue(0)
 
     def head(self, n, title, lead, eyebrow=None):
-        eb = eyebrow or f"{self.t('setup')} · {n:02d}"
+        eb = eyebrow or f"{self.t('setup')} · {self.pos(self.step):02d}"
         self.body.addWidget(spaced(mklabel(eb.upper(), "eyebrow", wrap=False), px(1.4)))
         h1 = mklabel(title, "h1")
         self.body.addWidget(h1)
@@ -765,9 +854,9 @@ class Installer(QWidget):
             if err:
                 self.show_error(err)
                 return
-            self.go(self.step + 1)
+            self.go(self.next_step(self.step))
         self.set_footer(f"LIGHT OS · {self.t('steps')[self.step]}",
-                        lambda: self.go(self.step - 1), self.t("next"), forward)
+                        lambda: self.go(self.prev_step(self.step)), self.t("next"), forward)
 
     def validate(self, step):
         c = self.cfg
@@ -776,7 +865,7 @@ class Installer(QWidget):
                 self.net_ok = False
                 return self.t("net_need")
             self.net_ok = True
-        elif step == 6:
+        elif step == 7:
             if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", c["hostname"]):
                 return self.t("err_host")
             if not c["fullname"].strip():
@@ -957,25 +1046,11 @@ class Installer(QWidget):
             card = OptionCard(icon, name, d_de if de else d_en, selected=self.cfg["de"] == did)
             card.clicked.connect(lambda _=False, d=did: self.set_de(d))
             self.body.addWidget(card)
-        # no desktop environment: a custom shell instead
-        card = OptionCard("◇", self.t("de_shell"), self.t("de_shell_d"), selected=self.cfg["de"] == "shell")
-        card.clicked.connect(lambda _=False: self.set_de("shell"))
+        # no desktop environment: a window manager with its own shell instead
+        card = OptionCard("∅", self.t("de_none"), self.t("de_none_d"), selected=self.cfg["de"] == "none")
+        card.clicked.connect(lambda _=False: self.set_de("none"))
         self.body.addWidget(card)
-        if self.cfg["de"] == "shell":
-            self.body.addSpacing(px(6))
-            self.body.addWidget(mklabel(self.t("shell_pick"), "lbl", wrap=False))
-            for sid, name, icon, d_de, d_en in SHELLS:
-                sc = OptionCard(icon, name, d_de if de else d_en, selected=self.cfg["shell"] == sid)
-                sc.clicked.connect(lambda _=False, x=sid: self.set_shell(x))
-                self.body.addWidget(sc)
-            self.body.addWidget(notice("!", self.t("shell_note")))
         self.nav(validate=False)
-
-    def set_shell(self, sid):
-        self.cfg["shell"] = sid
-        keep = self.scroll.verticalScrollBar().value()
-        self.render()
-        self.scroll.verticalScrollBar().setValue(keep)
 
     def set_de(self, did):
         self.cfg["de"] = did
@@ -987,17 +1062,12 @@ class Installer(QWidget):
     def step_5(self):
         self.head(6, self.t("wm_title"), self.t("wm_lead"))
         de = self.cfg["language"] == "Deutsch"
-        if self.cfg["de"] == "shell":  # the custom shell dictates the window manager
-            self.cfg["wm"] = "hyprland"
-            hypr = next(w for w in WMS if w[0] == "hyprland")
-            self.body.addWidget(notice("i", self.t("wm_forced")))
-            self.body.addWidget(OptionCard(hypr[2], hypr[1], hypr[3] if de else hypr[4],
-                                           selected=True, enabled=False))
-            self.nav(validate=False)
-            return
-        none = OptionCard("∅", self.t("wm_none"), self.t("wm_none_d"), selected=self.cfg["wm"] == "none")
-        none.clicked.connect(lambda _=False: self.set_wm("none"))
-        self.body.addWidget(none)
+        if self.cfg["de"] == "none" and self.cfg["wm"] == "none":
+            self.cfg["wm"] = "hyprland"  # without a desktop environment a window manager is required
+        if self.cfg["de"] != "none":
+            none = OptionCard("∅", self.t("wm_none"), self.t("wm_none_d"), selected=self.cfg["wm"] == "none")
+            none.clicked.connect(lambda _=False: self.set_wm("none"))
+            self.body.addWidget(none)
         for wid, name, icon, d_de, d_en in WMS:
             card = OptionCard(icon, name, d_de if de else d_en, selected=self.cfg["wm"] == wid)
             card.clicked.connect(lambda _=False, w=wid: self.set_wm(w))
@@ -1005,13 +1075,38 @@ class Installer(QWidget):
         self.nav(validate=False)
 
     def set_wm(self, wid):
+        if wid != self.cfg["wm"]:
+            self.cfg["shell"] = ""
         self.cfg["wm"] = wid
         keep = self.scroll.verticalScrollBar().value()
         self.render()
         self.scroll.verticalScrollBar().setValue(keep)
 
-    # ---------- step 4: account ----------
+    # ---------- step 6: shell (the choices depend on the window manager) ----------
     def step_6(self):
+        self.head(7, self.t("shell_title"), self.t("shell_lead", wm=self.wm_label()))
+        de = self.cfg["language"] == "Deutsch"
+        opts = SHELL_OPTS.get(self.cfg["wm"], [])
+        if not any(o[0] == self.cfg["shell"] and o[4] for o in opts):
+            self.cfg["shell"] = next((o[0] for o in opts if o[4]), "")
+        for sid, name, d_de, d_en, avail in opts:
+            card = OptionCard("◇", name, d_de if de else d_en,
+                              selected=self.cfg["shell"] == sid, enabled=avail)
+            if avail:
+                card.clicked.connect(lambda _=False, x=sid: self.set_shell(x))
+            self.body.addWidget(card)
+        if f"{self.cfg['wm']}/{self.cfg['shell']}" in LONG_BUILDS:
+            self.body.addWidget(notice("!", self.t("shell_aur")))
+        self.nav(validate=False)
+
+    def set_shell(self, sid):
+        self.cfg["shell"] = sid
+        keep = self.scroll.verticalScrollBar().value()
+        self.render()
+        self.scroll.verticalScrollBar().setValue(keep)
+
+    # ---------- step 4: account ----------
+    def step_7(self):
         self.head(7, self.t("s4_title"), self.t("s4_lead"))
         edits = {}
         for key, ph, secret in (("fullname", "fullname_ph", False), ("username", "username_ph", False),
@@ -1057,7 +1152,7 @@ class Installer(QWidget):
         self.nav()
 
     # ---------- step 6: summary ----------
-    def step_7(self):
+    def step_8(self):
         self.head(8, self.t("s6_title"), self.t("s6_lead"))
         c = self.cfg
         de = c["language"] == "Deutsch"
@@ -1078,16 +1173,17 @@ class Installer(QWidget):
             (self.t("r_network"), net, None),
             (self.t("r_de"), self.de_label(), None),
             (self.t("r_wm"), wm_name, None),
+            (self.t("r_shell"), self.shell_label(), None),
             (self.t("r_user"), c["username"], None),
             (self.t("r_host"), c["hostname"], None),
             (self.t("r_disk"), (c["disk"] or ""), None),
             (self.t("r_fs"), c["fs"], None),
         ]))
-        self.set_footer(f"LIGHT OS · {self.t('steps')[7]}", lambda: self.go(6),
+        self.set_footer(f"LIGHT OS · {self.t('steps')[8]}", lambda: self.go(7),
                         self.t("install_btn"), self.start_install)
 
     # ---------- step 7: installing ----------
-    def step_8(self):
+    def step_9(self):
         u = self.ui
         u["eyebrow"] = spaced(mklabel(self.t("s7_eyebrow").upper(), "eyebrow", wrap=False), px(1.4))
         u["title"] = mklabel(self.t("s7_title"), "h1")
@@ -1139,14 +1235,14 @@ class Installer(QWidget):
             "disk": c["disk"], "fs": c["fs"], "zram": True, "hostname": c["hostname"],
             "timezone": c["timezone"], "locale": locale, "keymap": kb[3], "xkb": kb[4],
             "fullname": c["fullname"].strip(), "username": c["username"],
-            "password": c["password"], "wm": c["wm"], "de": c["de"], "shell": c["shell"],
+            "password": c["password"], "wm": c["wm"], "de": c["de"], "shell": c["shell"] if c["wm"] != "none" else "",
         }
 
     def start_install(self):
         self.installing = True
         self.failed = False
         self.buf = ""
-        self.go(8)
+        self.go(9)
         payload = json.dumps(self.config()).encode()
         self.proc = QProcess(self)
         self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
@@ -1181,7 +1277,7 @@ class Installer(QWidget):
             self.log_line(self.buf)
             self.buf = ""
         if code == 0:
-            QTimer.singleShot(650, lambda: self.go(9))
+            QTimer.singleShot(650, lambda: self.go(10))
             return
         self.failed = True
         u = self.ui
@@ -1189,10 +1285,10 @@ class Installer(QWidget):
             u["eyebrow"].setText(self.t("fail_eyebrow").upper())
             u["title"].setText(self.t("fail_title"))
             u["lead"].setText(self.t("fail_lead", code=code))
-        self.set_footer(f"LIGHT OS · {self.t('installing_note')}", lambda: self.go(7))
+        self.set_footer(f"LIGHT OS · {self.t('installing_note')}", lambda: self.go(8))
 
     # ---------- step 8: done ----------
-    def step_9(self):
+    def step_10(self):
         self.body.addWidget(spaced(mklabel(self.t("s8_eyebrow").upper(), "eyebrow", wrap=False), px(1.4)))
         mark = mklabel("✓", "success", wrap=False)
         mark.setFixedSize(px(48), px(48))
@@ -1206,6 +1302,7 @@ class Installer(QWidget):
             (self.t("r_system"), "LIGHT OS · Arch-based", None),
             (self.t("r_de"), self.de_label(), None),
             (self.t("r_wm"), self.wm_label(), None),
+            (self.t("r_shell"), self.shell_label(), None),
             (self.t("r_user"), c["username"], None),
             (self.t("r_status"), self.t("ok"), "#87d9ad"),
         ]))

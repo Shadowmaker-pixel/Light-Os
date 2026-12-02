@@ -50,15 +50,14 @@ case "$DE" in
   budgie)   DE_PKGS=(budgie gnome-terminal network-manager-applet); SESSION_NAME=budgie-desktop ;;
   lxqt)     DE_PKGS=(lxqt network-manager-applet); SESSION_NAME=lxqt ;;
   mate)     DE_PKGS=(mate mate-extra network-manager-applet); SESSION_NAME=mate ;;
-  shell)    # no desktop environment: a custom shell on Hyprland (shell itself comes from the AUR below)
-            [[ "$SHELL_CHOICE" =~ ^(caelestia)$ ]] || die "invalid shell: $SHELL_CHOICE"
-            WM=hyprland
-            DE_PKGS=(hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk ttf-jetbrains-mono-nerd foot fish)
-            SESSION_NAME=hyprland ;;
+  none)     # no desktop environment: window manager + shell instead (session = the window manager)
+            DE_PKGS=(xdg-desktop-portal-gtk ttf-jetbrains-mono-nerd network-manager-applet)
+            SESSION_NAME="$WM" ;;
   xfce)     DE_PKGS=(xfce4 xfce4-goodies network-manager-applet); SESSION_NAME=xfce ;;
   cinnamon) DE_PKGS=(cinnamon gnome-terminal network-manager-applet); SESSION_NAME=cinnamon ;;
   *)        die "invalid desktop environment: $DE" ;;
 esac
+if [ "$DE" = none ] && [ "$WM" = none ]; then die "no desktop environment needs a window manager"; fi
 
 # optional extra window manager -> packages (terminal + launcher so it is usable out of the box)
 case "$WM" in
@@ -72,10 +71,33 @@ case "$WM" in
   *)        die "invalid window manager: $WM" ;;
 esac
 
+# shell for the window manager -> extra packages, AUR needed?, session override
+SHELL_PKGS=(); NEED_AUR=0; SHELL_ID=""
+if [ "$WM" != none ]; then
+  SHELL_ID="$SHELL_CHOICE"
+  case "$WM/$SHELL_ID" in
+    hyprland/caelestia) SHELL_PKGS=(xdg-desktop-portal-hyprland foot fish); NEED_AUR=1 ;;
+    hyprland/dms)       SHELL_PKGS=(xdg-desktop-portal-hyprland dux-shell) ;;
+    niri/dms)           SHELL_PKGS=(dux-shell) ;;
+    niri/inir)          SHELL_PKGS=(); NEED_AUR=1 ;;
+    sway/dms)           SHELL_PKGS=(dux-shell) ;;
+    sway/waybar-rofi-swaync) SHELL_PKGS=(waybar rofi swaync) ;;
+    i3/polybar-rofi)    SHELL_PKGS=(polybar rofi) ;;
+    i3/tint2-rofi)      SHELL_PKGS=(tint2 rofi) ;;
+    i3/xfce-components) SHELL_PKGS=(xfce4-panel xfce4-settings xfdesktop thunar xfce4-terminal) ;;
+    openbox/lxde)       SHELL_PKGS=(lxde); [ "$DE" = none ] && SESSION_NAME=LXDE ;;
+    openbox/tint2-rofi) SHELL_PKGS=(tint2 rofi) ;;
+    bspwm/polybar-rofi) SHELL_PKGS=(polybar rofi) ;;
+    bspwm/tint2-rofi)   SHELL_PKGS=(tint2 rofi) ;;
+    bspwm/none)         SHELL_PKGS=() ;;
+    *) die "invalid shell for $WM: $SHELL_ID" ;;
+  esac
+fi
+
 [ -f "$PKGLIST" ] || die "package list missing: $PKGLIST"
 mapfile -t PACKAGES < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$PKGLIST" | grep -v '^$')
 [ "${#PACKAGES[@]}" -gt 0 ] || die "package list is empty"
-PACKAGES+=("${DE_PKGS[@]}" "${WM_PKGS[@]}")
+PACKAGES+=("${DE_PKGS[@]}" "${WM_PKGS[@]}" "${SHELL_PKGS[@]}")
 
 if [ -d /sys/firmware/efi/efivars ]; then UEFI=1; else UEFI=0; fi
 
@@ -183,9 +205,6 @@ if [ -n "\$sess" ]; then
   printf '[Last]\nSession=%s\n' "\$sess" > /var/lib/sddm/state.conf
 fi
 
-if [ "$WM" = bspwm ]; then
-  su -"$USERNAME" -c 'install -Dm755 /usr/share/doc/bspwm/examples/bspwmrc ~/.config/bspwm/bspwmrc && install -Dm644 /usr/share/doc/bspwm/examples/sxhkdrc ~/.config/sxhkd/sxhkdrc && sed -i s/urxvt/xterm/g ~/.config/sxhkd/sxhkdrc'
-fi
 EOF
 # password goes in via stdin so it never shows up in a process list
 echo "$USERNAME:$PASSWORD" | arch-chroot /mnt chpasswd
@@ -209,27 +228,34 @@ else
 fi
 arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
 
-if [ "$DE" = shell ] && [ "$SHELL_CHOICE" = caelestia ]; then
-  # Caelestia is AUR-only: build paru, then the shell + CLI, as the new user.
-  # Build in /var/tmp (on disk), not in the chroot's RAM-backed /tmp.
-  progress 88 "Building Caelestia shell from the AUR (this takes a long time)"
-  echo "$USERNAME ALL=(ALL) NOPASSWD: ALL" > /mnt/etc/sudoers.d/99-aur-build
-  chmod 440 /mnt/etc/sudoers.d/99-aur-build
-  aur_ok=1
-  arch-chroot /mnt su - "$USERNAME" -c '
+if [ "$WM" != none ]; then
+  # Shell setup runs as the new user. A failure here never aborts the install:
+  # the system boots anyway, just without (a fully working) shell.
+  progress 88 "Setting up shell ($WM / $SHELL_ID)"
+  install -Dm755 /usr/local/bin/lightos-shell-setup /mnt/usr/local/bin/lightos-shell-setup
+  if [ "$NEED_AUR" -eq 1 ]; then
+    echo "$USERNAME ALL=(ALL) NOPASSWD: ALL" > /mnt/etc/sudoers.d/99-aur-build
+    chmod 440 /mnt/etc/sudoers.d/99-aur-build
+  fi
+  shell_ok=1
+  arch-chroot /mnt su - "$USERNAME" -c "
     set -e
-    export BUILDDIR=/var/tmp/aur-build-$USER
-    mkdir -p "$BUILDDIR" ~/.cache/aur && cd ~/.cache/aur
-    git clone https://aur.archlinux.org/paru-bin.git
-    (cd paru-bin && makepkg -si --noconfirm --needed)
-    paru -S --noconfirm --needed --skipreview caelestia-shell caelestia-cli
-    git clone --depth 1 https://github.com/caelestia-dots/caelestia ~/.local/share/caelestia
-    mkdir -p ~/.config/hypr
-    cp -r ~/.local/share/caelestia/hypr/. ~/.config/hypr/
-  ' || aur_ok=0
+    if [ $NEED_AUR -eq 1 ]; then
+      export BUILDDIR=/var/tmp/aur-build-\$USER
+      mkdir -p \"\$BUILDDIR\" ~/.cache/aur && cd ~/.cache/aur
+      git clone https://aur.archlinux.org/paru-bin.git
+      (cd paru-bin && makepkg -si --noconfirm --needed)
+      if [ '$WM/$SHELL_ID' = hyprland/caelestia ]; then
+        paru -S --noconfirm --needed --skipreview caelestia-shell caelestia-cli
+      fi
+    fi
+    /usr/local/bin/lightos-shell-setup '$WM' '$SHELL_ID'
+  " || shell_ok=0
   rm -f /mnt/etc/sudoers.d/99-aur-build
   rm -rf "/mnt/var/tmp/aur-build-$USERNAME"
-  [ "$aur_ok" -eq 1 ] || die "building the Caelestia shell failed (see log above)"
+  if [ "$shell_ok" -ne 1 ]; then
+    echo "WARNING: shell setup for $WM/$SHELL_ID failed (see log above); continuing without it" >&2
+  fi
 fi
 
 progress 95 "Enabling services"
