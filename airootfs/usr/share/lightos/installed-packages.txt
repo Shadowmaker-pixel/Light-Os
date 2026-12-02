@@ -78,6 +78,7 @@ strace
 
 # --- Login screen, graphics, audio ---
 sddm
+qt6-declarative
 xorg-server
 xorg-xinit
 xorg-xrandr

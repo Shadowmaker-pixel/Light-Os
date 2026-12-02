@@ -164,6 +164,10 @@ pacstrap -K /mnt "${PACKAGES[@]}"
 progress 70 "Generating fstab"
 genfstab -U /mnt >> /mnt/etc/fstab
 
+# login screen theme
+mkdir -p /mnt/usr/share/sddm/themes
+cp -r /usr/share/lightos/sddm/lightos /mnt/usr/share/sddm/themes/lightos
+
 progress 75 "Configuring system"
 arch-chroot /mnt /bin/bash -e <<EOF
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
@@ -195,6 +199,9 @@ mkdir -p /etc/sddm.conf.d
 cat > /etc/sddm.conf.d/10-lightos.conf <<SDDMCONF
 [General]
 DisplayServer=x11
+
+[Theme]
+Current=lightos
 SDDMCONF
 
 cat > /etc/os-release <<OSREL
