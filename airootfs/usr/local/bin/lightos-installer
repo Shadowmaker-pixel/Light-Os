@@ -7,6 +7,7 @@ The real work is done by lightos-install-backend (JSON on stdin).
 """
 import html
 import json
+import os
 import re
 import socket
 import subprocess
@@ -14,7 +15,7 @@ import sys
 from zoneinfo import available_timezones
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
-from PyQt6.QtGui import QColor, QCursor, QFont, QPainter, QPen
+from PyQt6.QtGui import QColor, QCursor, QFont, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QLayout, QLineEdit, QProgressBar, QPushButton, QScrollArea, QStackedWidget,
@@ -543,6 +544,24 @@ def clear_layout(layout):
             clear_layout(item.layout())
 
 
+def logo_label(size):
+    """The Light OS mark as a label, or None if the picture is not installed."""
+    for path in ("/usr/share/lightos/logo.png",
+                 os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../share/lightos/logo.png")):
+        if os.path.isfile(path):
+            pm = QPixmap(path)
+            if not pm.isNull():
+                lab = QLabel()
+                lab.setObjectName("logoimg")
+                big = px(size) * 2  # sharp on high-dpi screens
+                lab.setPixmap(pm.scaled(big, big, Qt.AspectRatioMode.KeepAspectRatio,
+                                        Qt.TransformationMode.SmoothTransformation))
+                lab.setScaledContents(True)
+                lab.setFixedSize(px(size), px(size))
+                return lab
+    return None
+
+
 def field(label_text, widget, helper=None):
     box = QWidget()
     v = QVBoxLayout(box)
@@ -754,9 +773,11 @@ class Installer(QWidget):
         hh = QHBoxLayout(head)
         hh.setContentsMargins(px(19), 0, px(19), 0)
         hh.setSpacing(px(10))
-        logo = mklabel("L.", "logo", wrap=False)
-        logo.setFixedSize(px(24), px(24))
-        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo = logo_label(24)
+        if logo is None:
+            logo = mklabel("L.", "logo", wrap=False)
+            logo.setFixedSize(px(24), px(24))
+            logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         hh.addWidget(logo)
         hh.addWidget(spaced(mklabel("LIGHT OS INSTALLER", "brand", wrap=False), px(1.4)))
         hh.addStretch(1)
@@ -914,6 +935,10 @@ class Installer(QWidget):
 
     # ---------- step 0: welcome ----------
     def step_0(self):
+        big = logo_label(64)
+        if big is not None:
+            self.body.addWidget(big)
+            self.body.addSpacing(px(6))
         self.head(1, self.t("w_title"), self.t("w_lead"))
         for icon, k in (("1", "w1"), ("2", "w2"), ("3", "w3")):
             self.body.addWidget(info_row(icon, self.t(k + "_t"), self.t(k + "_d")))

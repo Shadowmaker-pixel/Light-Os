@@ -297,5 +297,16 @@ Rectangle {
         }
     }
 
+    // small, quiet logo in the corner
+    Image {
+        anchors { left: parent.left; bottom: parent.bottom; margins: 28 }
+        source: "logo.png"
+        height: 44; width: 44
+        sourceSize.width: 128; sourceSize.height: 128
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+        opacity: 0.45
+    }
+
     Component.onCompleted: password.forceActiveFocus()
 }
