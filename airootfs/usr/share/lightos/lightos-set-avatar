@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Set your profile picture for the Light OS login screen.
+# Usage: lightos-set-avatar picture.png   (png or jpg, square works best)
+# Remove it again with: lightos-set-avatar --remove
+set -euo pipefail
+user="$(id -un)"
+dest="/usr/share/sddm/faces/$user.face.icon"
+
+if [ "${1:-}" = "--remove" ]; then
+  rm -f "$HOME/.face.icon"
+  sudo rm -f "$dest"
+  echo "Profile picture removed."
+  exit 0
+fi
+
+img="${1:-}"
+[ -n "$img" ] && [ -f "$img" ] || { echo "Usage: lightos-set-avatar picture.png" >&2; exit 1; }
+case "$(head -c 4 "$img" | od -An -tx1 | tr -d ' \n')" in
+  89504e47|ffd8ffe0|ffd8ffe1|ffd8ffdb|ffd8ffee) ;;
+  *) echo "The file must be a PNG or JPEG picture." >&2; exit 1 ;;
+esac
+[ "$(stat -c %s "$img")" -le 5242880 ] || { echo "The picture is larger than 5 MB." >&2; exit 1; }
+
+cp "$img" "$HOME/.face.icon"
+sudo install -Dm644 "$img" "$dest"
+echo "Profile picture set. It shows up at the next login screen."

@@ -167,6 +167,7 @@ genfstab -U /mnt >> /mnt/etc/fstab
 # login screen theme
 mkdir -p /mnt/usr/share/sddm/themes
 cp -r /usr/share/lightos/sddm/lightos /mnt/usr/share/sddm/themes/lightos
+install -Dm755 /usr/share/lightos/lightos-set-avatar /mnt/usr/local/bin/lightos-set-avatar
 
 progress 75 "Configuring system"
 arch-chroot /mnt /bin/bash -e <<EOF
