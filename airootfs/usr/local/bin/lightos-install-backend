@@ -24,6 +24,7 @@ KEYMAP=$(get keymap)
 XKB=$(get xkb)
 FS=$(get fs)
 ZRAM=$(get zram)
+SIMPLE=$(get simple)
 FULLNAME=$(get fullname)
 WM=$(get wm)
 DE=$(get de)
@@ -114,6 +115,9 @@ fi
 [ -f "$PKGLIST" ] || die "package list missing: $PKGLIST"
 mapfile -t PACKAGES < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$PKGLIST" | grep -v '^$')
 [ "${#PACKAGES[@]}" -gt 0 ] || die "package list is empty"
+case "$SIMPLE" in true|false|"") ;; *) die "invalid simple flag" ;; esac
+# Simple Use: Flatpak and the software center come with the base install, Steam is added afterwards (needs multilib)
+if [ "$SIMPLE" = true ]; then PACKAGES+=(flatpak gnome-software); fi
 PACKAGES+=("${DE_PKGS[@]}" "${WM_PKGS[@]}" "${SHELL_PKGS[@]}")
 
 if [ -d /sys/firmware/efi/efivars ]; then UEFI=1; else UEFI=0; fi
@@ -263,6 +267,25 @@ sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /mnt/etc/default/grub
 echo 'GRUB_GFXPAYLOAD_LINUX=keep' >> /mnt/etc/default/grub
 grep -q '^GRUB_TIMEOUT_STYLE' /mnt/etc/default/grub && sed -i 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/' /mnt/etc/default/grub \
   || echo 'GRUB_TIMEOUT_STYLE=hidden' >> /mnt/etc/default/grub
+
+if [ "$SIMPLE" = true ]; then
+  progress 80 "Installing Steam"
+  # Steam is 32-bit: enable multilib in the new system and pick the 32-bit graphics driver for this machine
+  sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /mnt/etc/pacman.conf
+  GPU=$(lspci 2>/dev/null | grep -Ei 'vga|3d|display' || true)
+  LIB32=(lib32-mesa lib32-vulkan-icd-loader)
+  case "$GPU" in
+    *AMD*|*ATI*|*Radeon*) LIB32+=(lib32-vulkan-radeon) ;;
+    *Intel*)              LIB32+=(lib32-vulkan-intel) ;;
+    *NVIDIA*|*Nvidia*)    LIB32+=(lib32-vulkan-nouveau) ;;
+    *)                    LIB32+=(lib32-vulkan-swrast) ;;
+  esac
+  if ! arch-chroot /mnt bash -c "pacman -Sy --noconfirm && pacman -S --noconfirm --needed ${LIB32[*]} steam ttf-liberation"; then
+    echo "WARNING: Steam could not be installed; continuing without it" >&2
+  fi
+  arch-chroot /mnt flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
+    || echo "WARNING: could not add the Flathub repository" >&2
+fi
 
 progress 85 "Installing bootloader"
 sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="Light OS"/' /mnt/etc/default/grub

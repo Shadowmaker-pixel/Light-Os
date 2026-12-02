@@ -235,6 +235,9 @@ TEXT = {
         "eth_state": "Ethernet · {s}",
         "sum_warn": "Die Festplatte <b>{disk}</b> wird gelöscht.",
         "install_btn": "Installieren",
+        "simple_t": "Simple Use",
+        "simple_d": "Flatpak, Software-Center und Steam",
+        "r_simple": "Zusatz",
         "s7_eyebrow": "Installation läuft",
         "s7_title": "Installation läuft",
         "s7_lead": "",
@@ -358,6 +361,9 @@ TEXT = {
         "eth_state": "Ethernet · {s}",
         "sum_warn": "The drive <b>{disk}</b> will be erased.",
         "install_btn": "Install",
+        "simple_t": "Simple Use",
+        "simple_d": "Flatpak, software center and Steam",
+        "r_simple": "Extras",
         "s7_eyebrow": "Installing",
         "s7_title": "Installing",
         "s7_lead": "",
@@ -695,7 +701,7 @@ class Installer(QWidget):
             "language": "Deutsch", "timezone": tz, "keyboard": "de",
             "net": "wifi", "de": "xfce", "shell": "", "wm": "none",
             "fullname": "", "username": "", "password": "", "password2": "", "hostname": "lightos",
-            "disk": None, "fs": "btrfs",
+            "disk": None, "fs": "btrfs", "simple": False,
         }
         self.step = 0
         self.render_id = 0
@@ -1188,6 +1194,10 @@ class Installer(QWidget):
     def step_8(self):
         self.head(8, self.t("s6_title"), self.t("s6_lead"))
         c = self.cfg
+        simple = OptionCard("✦", self.t("simple_t"), self.t("simple_d"), selected=c["simple"])
+        simple.clicked.connect(self.toggle_simple)
+        self.body.addWidget(simple)
+        self.body.addSpacing(px(6))
         de = c["language"] == "Deutsch"
         kb = next(k for k in KEYBOARDS if k[0] == c["keyboard"])
         state = self.t("connected") if self.net_ok else self.t("disconnected")
@@ -1210,9 +1220,16 @@ class Installer(QWidget):
             (self.t("r_user"), c["username"], None),
             (self.t("r_host"), c["hostname"], None),
             (self.t("r_disk"), (c["disk"] or ""), None),
+            *(((self.t("r_simple"), self.t("simple_t"), None),) if c["simple"] else ()),
         ]))
         self.set_footer(f"LIGHT OS · {self.t('steps')[8]}", lambda: self.go(7),
                         self.t("install_btn"), self.start_install)
+
+    def toggle_simple(self):
+        self.cfg["simple"] = not self.cfg["simple"]
+        keep = self.scroll.verticalScrollBar().value()
+        self.render()
+        self.scroll.verticalScrollBar().setValue(keep)
 
     # ---------- step 7: installing ----------
     def step_9(self):
@@ -1264,7 +1281,7 @@ class Installer(QWidget):
         locale = next(l[1] for l in LANGUAGES if l[0] == c["language"])
         kb = next(k for k in KEYBOARDS if k[0] == c["keyboard"])
         return {
-            "disk": c["disk"], "fs": "btrfs", "zram": True, "hostname": c["hostname"],
+            "disk": c["disk"], "fs": "btrfs", "simple": bool(c["simple"]), "zram": True, "hostname": c["hostname"],
             "timezone": c["timezone"], "locale": locale, "keymap": kb[3], "xkb": kb[4],
             "fullname": c["fullname"].strip(), "username": c["username"],
             "password": c["password"], "wm": c["wm"] if c["de"] == "none" else "none", "de": c["de"], "shell": c["shell"] if c["de"] == "none" else "",
