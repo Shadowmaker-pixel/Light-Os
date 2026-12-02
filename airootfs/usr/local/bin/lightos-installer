@@ -100,6 +100,12 @@ DES = [
      "Klassischer Desktop im Stil von GNOME 2.",
      "Classic desktop in the style of GNOME 2."),
 ]
+# custom shells (no classic desktop); id, name, icon, description de, description en
+SHELLS = [
+    ("caelestia", "Caelestia", "✺",
+     "Eigene Shell auf Basis von Quickshell, läuft auf Hyprland.",
+     "Custom shell built on Quickshell, runs on Hyprland."),
+]
 FILESYSTEMS = ["ext4", "btrfs", "xfs"]
 
 TEXT = {
@@ -110,6 +116,12 @@ TEXT = {
         "w2_t": "Deine Oberfläche", "w2_d": "Wähle Desktop-Umgebung und Window Manager selbst.",
         "w3_t": "Schnell eingerichtet", "w3_d": "Wenige Schritte, Fortschrittsanzeige und alles auf einen Blick.",
         "start": "Installation starten",
+        "de_shell": "Eigene Shell",
+        "de_shell_d": "Kein klassischer Desktop, sondern eine eigene Shell (z. B. Caelestia).",
+        "shell_pick": "Shell auswählen",
+        "shell_note": "<b>Hinweis:</b> Die Shell wird aus dem AUR gebaut. Das dauert deutlich länger "
+                      "und braucht viel Arbeitsspeicher.",
+        "wm_forced": "Die gewählte Shell läuft auf Hyprland, deshalb ist der Window Manager fest vorgegeben.",
         "hostname": "Computername", "hostname_ph": "z. B. lightos",
         "hostname_h": "Nur Buchstaben, Zahlen und Bindestriche.",
         "err_host": "Der Computername darf nur Buchstaben, Zahlen und Bindestriche enthalten.",
@@ -192,6 +204,12 @@ TEXT = {
         "w2_t": "Your interface", "w2_d": "Choose your desktop environment and window manager.",
         "w3_t": "Set up quickly", "w3_d": "A few steps, a progress display and everything at a glance.",
         "start": "Start installation",
+        "de_shell": "Custom shell",
+        "de_shell_d": "No classic desktop, but a custom shell (e.g. Caelestia).",
+        "shell_pick": "Choose a shell",
+        "shell_note": "<b>Note:</b> The shell is built from the AUR. This takes much longer "
+                      "and needs a lot of RAM.",
+        "wm_forced": "The chosen shell runs on Hyprland, so the window manager is fixed.",
         "hostname": "Computer name", "hostname_ph": "e.g. lightos",
         "hostname_h": "Letters, digits and hyphens only.",
         "err_host": "The computer name may only contain letters, digits and hyphens.",
@@ -565,7 +583,7 @@ class Installer(QWidget):
         tz = "Europe/Berlin" if "Europe/Berlin" in available_timezones() else "UTC"
         self.cfg = {
             "language": "Deutsch", "timezone": tz, "keyboard": "de",
-            "net": "wifi", "de": "xfce", "wm": "none",
+            "net": "wifi", "de": "xfce", "shell": "caelestia", "wm": "none",
             "fullname": "", "username": "", "password": "", "password2": "", "hostname": "lightos",
             "disk": None, "fs": "ext4",
         }
@@ -590,6 +608,9 @@ class Installer(QWidget):
         return s.format(**kw) if kw else s
 
     def de_label(self):
+        if self.cfg["de"] == "shell":
+            name = next(x[1] for x in SHELLS if x[0] == self.cfg["shell"])
+            return f"{self.t('de_shell')} · {name}"
         return next(d[1] for d in DES if d[0] == self.cfg["de"])
 
     def wm_label(self):
@@ -936,7 +957,25 @@ class Installer(QWidget):
             card = OptionCard(icon, name, d_de if de else d_en, selected=self.cfg["de"] == did)
             card.clicked.connect(lambda _=False, d=did: self.set_de(d))
             self.body.addWidget(card)
+        # no desktop environment: a custom shell instead
+        card = OptionCard("◇", self.t("de_shell"), self.t("de_shell_d"), selected=self.cfg["de"] == "shell")
+        card.clicked.connect(lambda _=False: self.set_de("shell"))
+        self.body.addWidget(card)
+        if self.cfg["de"] == "shell":
+            self.body.addSpacing(px(6))
+            self.body.addWidget(mklabel(self.t("shell_pick"), "lbl", wrap=False))
+            for sid, name, icon, d_de, d_en in SHELLS:
+                sc = OptionCard(icon, name, d_de if de else d_en, selected=self.cfg["shell"] == sid)
+                sc.clicked.connect(lambda _=False, x=sid: self.set_shell(x))
+                self.body.addWidget(sc)
+            self.body.addWidget(notice("!", self.t("shell_note")))
         self.nav(validate=False)
+
+    def set_shell(self, sid):
+        self.cfg["shell"] = sid
+        keep = self.scroll.verticalScrollBar().value()
+        self.render()
+        self.scroll.verticalScrollBar().setValue(keep)
 
     def set_de(self, did):
         self.cfg["de"] = did
@@ -948,6 +987,14 @@ class Installer(QWidget):
     def step_5(self):
         self.head(6, self.t("wm_title"), self.t("wm_lead"))
         de = self.cfg["language"] == "Deutsch"
+        if self.cfg["de"] == "shell":  # the custom shell dictates the window manager
+            self.cfg["wm"] = "hyprland"
+            hypr = next(w for w in WMS if w[0] == "hyprland")
+            self.body.addWidget(notice("i", self.t("wm_forced")))
+            self.body.addWidget(OptionCard(hypr[2], hypr[1], hypr[3] if de else hypr[4],
+                                           selected=True, enabled=False))
+            self.nav(validate=False)
+            return
         none = OptionCard("∅", self.t("wm_none"), self.t("wm_none_d"), selected=self.cfg["wm"] == "none")
         none.clicked.connect(lambda _=False: self.set_wm("none"))
         self.body.addWidget(none)
@@ -1092,7 +1139,7 @@ class Installer(QWidget):
             "disk": c["disk"], "fs": c["fs"], "zram": True, "hostname": c["hostname"],
             "timezone": c["timezone"], "locale": locale, "keymap": kb[3], "xkb": kb[4],
             "fullname": c["fullname"].strip(), "username": c["username"],
-            "password": c["password"], "wm": c["wm"], "de": c["de"],
+            "password": c["password"], "wm": c["wm"], "de": c["de"], "shell": c["shell"],
         }
 
     def start_install(self):

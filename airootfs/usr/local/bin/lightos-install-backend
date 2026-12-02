@@ -27,6 +27,7 @@ ZRAM=$(get zram)
 FULLNAME=$(get fullname)
 WM=$(get wm)
 DE=$(get de)
+SHELL_CHOICE=$(get shell)
 
 # --- validate everything that ends up inside chroot commands ---
 [[ "$DISK" =~ ^/dev/[a-zA-Z0-9]+$ ]] && [ -b "$DISK" ] || die "invalid disk: $DISK"
@@ -49,6 +50,11 @@ case "$DE" in
   budgie)   DE_PKGS=(budgie gnome-terminal network-manager-applet); SESSION_NAME=budgie-desktop ;;
   lxqt)     DE_PKGS=(lxqt network-manager-applet); SESSION_NAME=lxqt ;;
   mate)     DE_PKGS=(mate mate-extra network-manager-applet); SESSION_NAME=mate ;;
+  shell)    # no desktop environment: a custom shell on Hyprland (shell itself comes from the AUR below)
+            [[ "$SHELL_CHOICE" =~ ^(caelestia)$ ]] || die "invalid shell: $SHELL_CHOICE"
+            WM=hyprland
+            DE_PKGS=(hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk ttf-jetbrains-mono-nerd foot fish)
+            SESSION_NAME=hyprland ;;
   xfce)     DE_PKGS=(xfce4 xfce4-goodies network-manager-applet); SESSION_NAME=xfce ;;
   cinnamon) DE_PKGS=(cinnamon gnome-terminal network-manager-applet); SESSION_NAME=cinnamon ;;
   *)        die "invalid desktop environment: $DE" ;;
@@ -202,6 +208,29 @@ else
   arch-chroot /mnt grub-install --target=i386-pc "$DISK"
 fi
 arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
+
+if [ "$DE" = shell ] && [ "$SHELL_CHOICE" = caelestia ]; then
+  # Caelestia is AUR-only: build paru, then the shell + CLI, as the new user.
+  # Build in /var/tmp (on disk), not in the chroot's RAM-backed /tmp.
+  progress 88 "Building Caelestia shell from the AUR (this takes a long time)"
+  echo "$USERNAME ALL=(ALL) NOPASSWD: ALL" > /mnt/etc/sudoers.d/99-aur-build
+  chmod 440 /mnt/etc/sudoers.d/99-aur-build
+  aur_ok=1
+  arch-chroot /mnt su - "$USERNAME" -c '
+    set -e
+    export BUILDDIR=/var/tmp/aur-build-$USER
+    mkdir -p "$BUILDDIR" ~/.cache/aur && cd ~/.cache/aur
+    git clone https://aur.archlinux.org/paru-bin.git
+    (cd paru-bin && makepkg -si --noconfirm --needed)
+    paru -S --noconfirm --needed --skipreview caelestia-shell caelestia-cli
+    git clone --depth 1 https://github.com/caelestia-dots/caelestia ~/.local/share/caelestia
+    mkdir -p ~/.config/hypr
+    cp -r ~/.local/share/caelestia/hypr/. ~/.config/hypr/
+  ' || aur_ok=0
+  rm -f /mnt/etc/sudoers.d/99-aur-build
+  rm -rf "/mnt/var/tmp/aur-build-$USERNAME"
+  [ "$aur_ok" -eq 1 ] || die "building the Caelestia shell failed (see log above)"
+fi
 
 progress 95 "Enabling services"
 arch-chroot /mnt systemctl enable sddm.service NetworkManager.service systemd-timesyncd.service fstrim.timer
