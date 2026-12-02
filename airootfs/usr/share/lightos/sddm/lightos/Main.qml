@@ -15,21 +15,30 @@ Rectangle {
     readonly property string face: "Inter, DejaVu Sans, sans-serif"
     property bool busy: false
 
-    // The login name is fixed: the last user, or the first one on a fresh system.
-    property string userName: ""
-    property string userIcon: ""
+    // All accounts in order; the login name is the selected one (no typing).
+    property var users: []
+    property int idx: 0
+    property string userName: users.length > idx ? users[idx].name : ""
+    property string userIcon: users.length > idx ? users[idx].icon : ""
     Repeater {
         model: userModel
         delegate: Item {
             visible: false
             Component.onCompleted: {
-                if (root.userName === "" || model.name === userModel.lastUser) {
-                    root.userName = model.name
-                    var ic = model.icon ? String(model.icon) : ""
-                    root.userIcon = ic.charAt(0) === "/" ? "file://" + ic : ic
-                }
+                var ic = model.icon ? String(model.icon) : ""
+                root.users = root.users.concat([{ name: model.name,
+                                                  icon: ic.charAt(0) === "/" ? "file://" + ic : ic }])
+                if (model.name === userModel.lastUser) root.idx = root.users.length - 1
             }
         }
+    }
+    function switchUser(step) {
+        var n = idx + step
+        if (n < 0 || n >= users.length || busy) return
+        idx = n
+        password.text = ""
+        message.text = ""
+        password.forceActiveFocus()
     }
 
     function doLogin() {
@@ -50,12 +59,25 @@ Rectangle {
     }
 
     // ---------- background: layered waves ----------
+    // t runs 0..1 and every wave moves by a whole number of periods, so the loop has no jump.
+    property real t: 0
+    Timer {
+        interval: 33; running: true; repeat: true
+        property double last: Date.now()
+        onTriggered: {
+            var now = Date.now()
+            root.t = (root.t + (now - last) / 40000) % 1   // one full loop = 40 s
+            last = now
+            waves.requestPaint()
+        }
+    }
     Canvas {
         id: waves
         anchors.fill: parent
         onPaint: {
             var ctx = getContext("2d")
             var w = width, h = height
+            var TAU = Math.PI * 2
             var bg = ctx.createLinearGradient(0, 0, 0, h)
             bg.addColorStop(0.0, "#0a141c")
             bg.addColorStop(0.55, "#05090d")
@@ -63,32 +85,35 @@ Rectangle {
             ctx.fillStyle = bg
             ctx.fillRect(0, 0, w, h)
 
-            // soft light behind the clock
             var glow = ctx.createRadialGradient(w * 0.5, h * 0.18, 0, w * 0.5, h * 0.18, h * 0.7)
             glow.addColorStop(0, "rgba(180,230,255,0.10)")
             glow.addColorStop(1, "rgba(180,230,255,0)")
             ctx.fillStyle = glow
             ctx.fillRect(0, 0, w, h)
 
-            // base height, amplitude, wavelength, phase, fill alpha, line alpha
+            // base height, amplitude, wavelength, phase, fill alpha, line alpha,
+            // whole turns per loop (main wave, second wave)
             var layers = [
-                [0.60, 46, 1.30, 0.2, 0.05, 0.10],
-                [0.68, 56, 1.00, 1.7, 0.06, 0.14],
-                [0.76, 50, 0.80, 3.1, 0.08, 0.20],
-                [0.84, 42, 0.62, 4.6, 0.10, 0.28],
-                [0.92, 34, 0.50, 0.9, 0.13, 0.38]
+                [0.60, 46, 1.30, 0.2, 0.05, 0.10,  1,  1],
+                [0.68, 56, 1.00, 1.7, 0.06, 0.14, -1,  1],
+                [0.76, 50, 0.80, 3.1, 0.08, 0.20,  2, -1],
+                [0.84, 42, 0.62, 4.6, 0.10, 0.28, -2,  2],
+                [0.92, 34, 0.50, 0.9, 0.13, 0.38,  3, -2]
             ]
             for (var i = 0; i < layers.length; i++) {
                 var L = layers[i]
                 var base = h * L[0], amp = L[1], len = w * L[2]
+                var p1 = L[3] + TAU * L[6] * root.t
+                var p2 = 1.3 + TAU * L[7] * root.t
+                var pts = []
+                for (var x = 0; x <= w + 8; x += 8) {
+                    var a = x / len * TAU + p1
+                    pts.push(base + Math.sin(a) * amp + Math.sin(a * 0.5 + p2) * amp * 0.6)
+                }
                 ctx.beginPath()
                 ctx.moveTo(0, h)
-                for (var x = 0; x <= w; x += 6) {
-                    var a = x / len * Math.PI * 2 + L[3]
-                    var y = base + Math.sin(a) * amp + Math.sin(a * 0.5 + 1.3) * amp * 0.6
-                    ctx.lineTo(x, y)
-                }
-                ctx.lineTo(w, h)
+                for (var k = 0; k < pts.length; k++) ctx.lineTo(k * 8, pts[k])
+                ctx.lineTo(w + 8, h)
                 ctx.closePath()
                 var g = ctx.createLinearGradient(0, base - amp, 0, h)
                 g.addColorStop(0, "rgba(180,230,255," + L[4] + ")")
@@ -98,10 +123,8 @@ Rectangle {
                 ctx.lineWidth = 1.5
                 ctx.strokeStyle = "rgba(180,230,255," + L[5] + ")"
                 ctx.beginPath()
-                for (var x2 = 0; x2 <= w; x2 += 6) {
-                    var a2 = x2 / len * Math.PI * 2 + L[3]
-                    var y2 = base + Math.sin(a2) * amp + Math.sin(a2 * 0.5 + 1.3) * amp * 0.6
-                    if (x2 === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2)
+                for (var m = 0; m < pts.length; m++) {
+                    if (m === 0) ctx.moveTo(0, pts[0]); else ctx.lineTo(m * 8, pts[m])
                 }
                 ctx.stroke()
             }
@@ -148,6 +171,34 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 140; height: 140
 
+            Repeater {
+                model: root.users.length > 1 ? [-1, 1] : []
+                delegate: Rectangle {
+                    id: arrow
+                    readonly property bool usable: root.idx + modelData >= 0 && root.idx + modelData < root.users.length
+                    width: 40; height: 40; radius: 20
+                    x: modelData < 0 ? -90 : parent.width + 50
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: usable && arrowArea.containsMouse ? "#1a1c20" : "transparent"
+                    border.color: usable ? "#4a5560" : "#22262b"
+                    Text {
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: -2
+                        text: modelData < 0 ? "‹" : "›"
+                        font.family: root.face; font.pixelSize: 26
+                        color: arrow.usable ? root.text : "#3a3f46"
+                    }
+                    MouseArea {
+                        id: arrowArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: arrow.usable
+                        cursorShape: arrow.usable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: root.switchUser(modelData)
+                    }
+                }
+            }
+
             Rectangle {
                 anchors.fill: parent; radius: width / 2
                 color: "#171a1f"; border.color: "#3a4650"; border.width: 2
@@ -165,7 +216,14 @@ Rectangle {
                 anchors.fill: parent
                 property bool loaded: false
                 property string src: root.userIcon
-                onSrcChanged: if (src !== "") loadImage(src)
+                onSrcChanged: {
+                    loaded = false
+                    requestPaint()
+                    if (src !== "") {
+                        loadImage(src)
+                        if (isImageLoaded(src)) { loaded = true; requestPaint() }
+                    }
+                }
                 Component.onCompleted: if (src !== "") loadImage(src)
                 onImageLoaded: { loaded = isImageLoaded(src); requestPaint() }
                 onPaint: {
