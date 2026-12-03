@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Light Tools
+Comment=Updates, profile picture, clean-up and programs
+Exec=lightos-tools
+Icon=lightos-tools
+Terminal=false
+Categories=System;Settings;

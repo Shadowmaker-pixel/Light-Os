@@ -96,3 +96,7 @@ pipewire
 pipewire-alsa
 pipewire-pulse
 wireplumber
+
+# --- Light Tools ---
+python
+python-pyqt6

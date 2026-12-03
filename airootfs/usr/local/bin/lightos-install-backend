@@ -172,6 +172,10 @@ genfstab -U /mnt >> /mnt/etc/fstab
 mkdir -p /mnt/usr/share/sddm/themes
 cp -r /usr/share/lightos/sddm/lightos /mnt/usr/share/sddm/themes/lightos
 install -Dm755 /usr/share/lightos/lightos-set-avatar /mnt/usr/local/bin/lightos-set-avatar
+# Light Tools app
+install -Dm755 /usr/share/lightos/lightos-tools /mnt/usr/local/bin/lightos-tools
+install -Dm644 /usr/share/lightos/lightos-tools.desktop /mnt/usr/share/applications/lightos-tools.desktop
+install -Dm644 /usr/share/lightos/logo.png /mnt/usr/share/icons/hicolor/512x512/apps/lightos-tools.png
 
 progress 75 "Configuring system"
 arch-chroot /mnt /bin/bash -e <<EOF

@@ -1,0 +1,661 @@
+#!/usr/bin/env python3
+"""Light Tools: one window for the everyday Linux jobs (updates, profile picture, clean-up, packages)."""
+import getpass
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+from PyQt6.QtCore import QProcess, QRectF, Qt, QTimer
+from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
+                             QLineEdit, QListWidget, QPlainTextEdit, QPushButton, QStackedWidget,
+                             QVBoxLayout, QWidget, QMessageBox)
+
+DE = os.environ.get("LC_ALL", os.environ.get("LANG", "")).startswith("de")
+USER = getpass.getuser()
+FACE_DIR = "/usr/share/sddm/faces"
+NAME_RE = re.compile(r"^[a-z0-9@._+-]+$")
+LOGO_PATHS = ["/usr/share/icons/hicolor/512x512/apps/lightos-tools.png",
+              os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")]
+
+TEXT = {
+    "title": ("Light Tools", "Light Tools"),
+    "nav_home": ("Übersicht", "Overview"),
+    "nav_updates": ("Updates", "Updates"),
+    "nav_profile": ("Profilbild", "Profile picture"),
+    "nav_clean": ("Aufräumen", "Clean up"),
+    "nav_packages": ("Programme", "Programs"),
+    "os": ("System", "System"), "kernel": ("Kernel", "Kernel"), "uptime": ("Laufzeit", "Uptime"),
+    "ram": ("Arbeitsspeicher", "Memory"), "disk": ("Festplatte", "Disk"),
+    "updates_state": ("Updates", "Updates"),
+    "checking": ("Wird geprüft …", "Checking …"),
+    "up_to_date": ("Alles aktuell", "Everything is up to date"),
+    "n_updates": ("{n} Updates verfügbar", "{n} updates available"),
+    "check": ("Nach Updates suchen", "Check for updates"),
+    "update_all": ("Alles aktualisieren", "Update everything"),
+    "choose_pic": ("Bild wählen …", "Choose picture …"),
+    "apply": ("Übernehmen", "Apply"),
+    "reset": ("Zurücksetzen", "Reset"),
+    "pic_hint": ("PNG oder JPEG. Das Bild gilt für den Login-Screen.", "PNG or JPEG. It is used on the login screen."),
+    "pic_done": ("Profilbild gesetzt.", "Profile picture set."),
+    "pic_removed": ("Profilbild entfernt.", "Profile picture removed."),
+    "pic_bad": ("Das ist kein PNG- oder JPEG-Bild.", "That is not a PNG or JPEG picture."),
+    "cache": ("Paket-Cache", "Package cache"), "orphans": ("Nicht mehr gebrauchte Pakete", "Unused packages"),
+    "clean_cache": ("Cache leeren", "Empty cache"), "clean_orphans": ("Pakete entfernen", "Remove packages"),
+    "refresh": ("Aktualisieren", "Refresh"),
+    "search": ("Programm suchen …", "Search for a program …"),
+    "find": ("Suchen", "Search"), "install": ("Installieren", "Install"), "remove": ("Entfernen", "Remove"),
+    "installed": ("installiert", "installed"),
+    "pw_title": ("Passwort", "Password"),
+    "pw_text": ("Passwort für {u} eingeben:", "Enter the password for {u}:"),
+    "pw_wrong": ("Falsches Passwort.", "Wrong password."),
+    "done": ("Fertig.", "Done."), "failed": ("Fehlgeschlagen (Code {c}).", "Failed (code {c})."),
+    "busy": ("Bitte warten …", "Please wait …"),
+    "none": ("keine", "none"),
+}
+
+
+def t(key, **kw):
+    s = TEXT[key][0 if DE else 1]
+    return s.format(**kw) if kw else s
+
+
+STYLE = """
+* { font-family: 'Inter', 'DejaVu Sans', sans-serif; font-size: 13px; color: #d8dde3; }
+QWidget#root { background: #08090b; }
+QFrame#side { background: #0c0d10; border-right: 1px solid #1d2024; }
+QLabel#brand { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: #f4f5f7; }
+QPushButton#nav { text-align: left; padding: 10px 14px; border: 1px solid transparent; border-radius: 9px;
+                  background: transparent; color: #9298a2; }
+QPushButton#nav:hover { background: #14161a; color: #f4f5f7; }
+QPushButton#nav:checked { background: #14181d; border-color: #2a3a46; color: #f4f5f7; }
+QLabel#h1 { font-size: 26px; font-weight: 600; color: #f4f5f7; }
+QLabel#muted { color: #9298a2; }
+QFrame#card { background: #101114; border: 1px solid #25282d; border-radius: 12px; }
+QLabel#cardTitle { color: #9298a2; font-size: 12px; }
+QLabel#cardValue { font-size: 16px; font-weight: 600; color: #f4f5f7; }
+QPushButton#btn { padding: 9px 16px; border-radius: 9px; border: 1px solid #343a42; background: #14161a; color: #f4f5f7; }
+QPushButton#btn:hover { background: #1a1d22; }
+QPushButton#btn:disabled { color: #555b64; border-color: #22262b; }
+QPushButton#btn[kind="primary"] { background: #d9f1ff; color: #101820; border-color: #d9f1ff; font-weight: 600; }
+QPushButton#btn[kind="primary"]:hover { background: #eff9ff; }
+QPushButton#btn[kind="primary"]:disabled { background: #2a3238; color: #6b747d; border-color: #2a3238; }
+QLineEdit { background: #090a0c; border: 1px solid #30343b; border-radius: 9px; padding: 9px 12px; color: #f4f5f7; }
+QLineEdit:focus { border-color: #b4e6ff; }
+QListWidget, QPlainTextEdit { background: #090a0c; border: 1px solid #25282d; border-radius: 10px; padding: 6px; }
+QListWidget::item { padding: 7px 8px; border-radius: 6px; }
+QListWidget::item:selected { background: #14232d; color: #f4f5f7; }
+QPlainTextEdit { font-family: 'DejaVu Sans Mono', monospace; font-size: 12px; color: #aab1ba; }
+QDialog, QMessageBox, QInputDialog { background: #101114; }
+"""
+
+
+def logo_pixmap():
+    for p in LOGO_PATHS:
+        if os.path.isfile(p):
+            pm = QPixmap(p)
+            if not pm.isNull():
+                return pm
+    return None
+
+
+def label(text, name=None, wrap=True):
+    lab = QLabel(text)
+    if name:
+        lab.setObjectName(name)
+    lab.setWordWrap(wrap)
+    return lab
+
+
+def button(text, slot, primary=False):
+    b = QPushButton(text)
+    b.setObjectName("btn")
+    if primary:
+        b.setProperty("kind", "primary")
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    b.clicked.connect(lambda _=False: slot())
+    return b
+
+
+def card(title, value):
+    f = QFrame()
+    f.setObjectName("card")
+    v = QVBoxLayout(f)
+    v.setContentsMargins(16, 14, 16, 14)
+    v.setSpacing(4)
+    v.addWidget(label(title, "cardTitle", False))
+    val = label(value, "cardValue", False)
+    v.addWidget(val)
+    f.value = val
+    return f
+
+
+def read(cmd, default=""):
+    p = QProcess()
+    p.start(cmd[0], cmd[1:])
+    if not p.waitForFinished(15000):
+        p.kill()
+        return default
+    return bytes(p.readAllStandardOutput()).decode(errors="replace").strip() or default
+
+
+class Runner:
+    """Runs commands; root commands go through sudo -S with a password asked once per session."""
+
+    def __init__(self, parent):
+        self.parent = parent
+        self.password = None
+        self.proc = None
+
+    def ask_password(self):
+        pw, ok = QInputDialog.getText(self.parent, t("pw_title"), t("pw_text", u=USER),
+                                      QLineEdit.EchoMode.Password)
+        if ok and pw:
+            self.password = pw
+            return True
+        return False
+
+    def run(self, cmd, log=None, done=None, root=False):
+        """done(exit_code) is called when the command ends. Returns False if nothing was started."""
+        if self.proc is not None:
+            return False
+        if root and self.password is None and not self.ask_password():
+            return False
+        p = QProcess(self.parent)
+        p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.proc = p
+        text = []
+
+        def on_out():
+            chunk = bytes(p.readAllStandardOutput()).decode(errors="replace")
+            text.append(chunk)
+            if log is not None:
+                log.moveCursor(log.textCursor().MoveOperation.End)
+                log.insertPlainText(chunk)
+                log.ensureCursorVisible()
+
+        def on_done(code, _status):
+            self.proc = None
+            if root and code != 0 and re.search(r"incorrect password|Sorry, try again|no password was provided",
+                                                "".join(text)):
+                self.password = None
+                if log is not None:
+                    log.appendPlainText(t("pw_wrong") + "\n")
+            if done:
+                done(code, "".join(text))
+
+        p.readyReadStandardOutput.connect(on_out)
+        p.finished.connect(on_done)
+        p.errorOccurred.connect(
+            lambda err: on_done(127, None) if err == QProcess.ProcessError.FailedToStart else None)
+        if root:
+            p.start("sudo", ["-S", "-p", "", *cmd])
+            p.write((self.password + "\n").encode())
+            p.closeWriteChannel()
+        else:
+            p.start(cmd[0], cmd[1:])
+        return True
+
+    @property
+    def busy(self):
+        return self.proc is not None
+
+
+class Page(QWidget):
+    def __init__(self, app, title, lead=""):
+        super().__init__()
+        self.app = app
+        self.lay = QVBoxLayout(self)
+        self.lay.setContentsMargins(36, 32, 36, 28)
+        self.lay.setSpacing(14)
+        self.lay.addWidget(label(title, "h1", False))
+        if lead:
+            self.lay.addWidget(label(lead, "muted"))
+
+    def on_show(self):
+        pass
+
+
+def log_box():
+    box = QPlainTextEdit()
+    box.setReadOnly(True)
+    box.setMinimumHeight(150)
+    return box
+
+
+class HomePage(Page):
+    def __init__(self, app):
+        super().__init__(app, t("nav_home"))
+        grid = QHBoxLayout()
+        grid.setSpacing(12)
+        self.cards = {k: card(t(k), "…") for k in ("os", "kernel", "uptime")}
+        for c in self.cards.values():
+            grid.addWidget(c)
+        self.lay.addLayout(grid)
+        grid2 = QHBoxLayout()
+        grid2.setSpacing(12)
+        self.cards2 = {k: card(t(k), "…") for k in ("ram", "disk", "updates_state")}
+        for c in self.cards2.values():
+            grid2.addWidget(c)
+        self.lay.addLayout(grid2)
+        row = QHBoxLayout()
+        row.addWidget(button(t("nav_updates"), lambda: app.show_page(1), True))
+        row.addWidget(button(t("nav_profile"), lambda: app.show_page(2)))
+        row.addWidget(button(t("nav_clean"), lambda: app.show_page(3)))
+        row.addStretch(1)
+        self.lay.addLayout(row)
+        self.lay.addStretch(1)
+
+    def on_show(self):
+        osname = "Light OS"
+        try:
+            for line in open("/etc/os-release"):
+                if line.startswith("PRETTY_NAME="):
+                    osname = line.split("=", 1)[1].strip().strip('"')
+        except OSError:
+            pass
+        self.cards["os"].value.setText(osname)
+        self.cards["kernel"].value.setText(os.uname().release)
+        try:
+            secs = int(float(open("/proc/uptime").read().split()[0]))
+            self.cards["uptime"].value.setText(f"{secs // 3600} h {secs % 3600 // 60} min")
+        except OSError:
+            pass
+        mem = {}
+        try:
+            for line in open("/proc/meminfo"):
+                k, v = line.split(":", 1)
+                mem[k] = int(v.split()[0])
+            used = (mem["MemTotal"] - mem["MemAvailable"]) / 1048576
+            self.cards2["ram"].value.setText(f"{used:.1f} / {mem['MemTotal'] / 1048576:.1f} GB")
+        except (OSError, KeyError, ValueError):
+            pass
+        du = shutil.disk_usage("/")
+        self.cards2["disk"].value.setText(f"{(du.total - du.free) / 1e9:.0f} / {du.total / 1e9:.0f} GB")
+        self.cards2["updates_state"].value.setText(self.app.update_summary)
+
+
+class UpdatesPage(Page):
+    def __init__(self, app):
+        super().__init__(app, t("nav_updates"))
+        self.status = label(t("checking"), "muted")
+        self.lay.addWidget(self.status)
+        self.list = QPlainTextEdit()
+        self.list.setReadOnly(True)
+        self.lay.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        self.b_check = button(t("check"), self.check)
+        self.b_all = button(t("update_all"), self.update_all, True)
+        row.addWidget(self.b_all)
+        row.addWidget(self.b_check)
+        row.addStretch(1)
+        self.lay.addLayout(row)
+        self.log = log_box()
+        self.lay.addWidget(self.log)
+        self.count = None
+
+    def set_busy(self, on):
+        for b in (self.b_check, self.b_all):
+            b.setEnabled(not on)
+
+    def on_show(self):
+        if self.count is None:
+            self.check()
+
+    def check(self):
+        self.status.setText(t("checking"))
+        self.set_busy(True)
+
+        def done(code, out):
+            self.set_busy(False)
+            lines = [l for l in out.splitlines() if l.strip()]
+            if code == 2 or not lines:  # checkupdates: 2 = nothing to update
+                self.count = 0
+                self.list.setPlainText("")
+                self.app.update_summary = t("up_to_date")
+                self.status.setText(t("up_to_date"))
+            elif code == 0:
+                self.count = len(lines)
+                self.list.setPlainText("\n".join(lines))
+                self.app.update_summary = t("n_updates", n=self.count)
+                self.status.setText(self.app.update_summary)
+            else:
+                self.status.setText(t("failed", c=code))
+
+        if not self.app.runner.run(["checkupdates"], done=done):
+            self.set_busy(False)
+
+    def update_all(self):
+        self.log.clear()
+        self.set_busy(True)
+        self.status.setText(t("busy"))
+
+        def after_pacman(code, _out):
+            if code != 0:
+                finish(code)
+                return
+            if shutil.which("flatpak"):
+                self.app.runner.run(["flatpak", "update", "-y", "--noninteractive"], self.log, finish, root=True)
+            else:
+                finish(0)
+
+        def finish(code, _out=""):
+            self.set_busy(False)
+            self.status.setText(t("done") if code == 0 else t("failed", c=code))
+            self.count = None
+            if code == 0:
+                self.check()
+
+        if not self.app.runner.run(["pacman", "-Syu", "--noconfirm"], self.log, after_pacman, root=True):
+            self.set_busy(False)
+            self.status.setText("")
+
+
+class AvatarPreview(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(160, 160)
+        self.pix = None
+
+    def set_pixmap(self, pm):
+        self.pix = pm
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(2, 2, self.width() - 4, self.height() - 4)
+        path = QPainterPath()
+        path.addEllipse(r)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#171a1f"))
+        p.drawPath(path)
+        if self.pix is not None and not self.pix.isNull():
+            p.setClipPath(path)
+            side = min(self.pix.width(), self.pix.height())
+            sx, sy = (self.pix.width() - side) // 2, (self.pix.height() - side) // 2
+            p.drawPixmap(r.toRect(), self.pix, QRectF(sx, sy, side, side).toRect())
+            p.setClipping(False)
+        else:
+            p.setPen(QColor("#d4eefe"))
+            f = QFont(self.font())
+            f.setPixelSize(64)
+            f.setWeight(QFont.Weight.DemiBold)
+            p.setFont(f)
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, USER[:1].upper())
+        p.setClipping(False)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor("#3a4650"), 2))
+        p.drawEllipse(r)
+
+
+class ProfilePage(Page):
+    def __init__(self, app):
+        super().__init__(app, t("nav_profile"), t("pic_hint"))
+        self.preview = AvatarPreview()
+        self.lay.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignLeft)
+        self.name = label(USER, "cardValue", False)
+        self.lay.addWidget(self.name)
+        row = QHBoxLayout()
+        self.b_choose = button(t("choose_pic"), self.choose)
+        self.b_apply = button(t("apply"), self.apply, True)
+        self.b_reset = button(t("reset"), self.reset)
+        self.b_apply.setEnabled(False)
+        for b in (self.b_choose, self.b_apply, self.b_reset):
+            row.addWidget(b)
+        row.addStretch(1)
+        self.lay.addLayout(row)
+        self.msg = label("", "muted")
+        self.lay.addWidget(self.msg)
+        self.lay.addStretch(1)
+        self.chosen = None
+        self.load_current()
+
+    def load_current(self):
+        for path in (f"{FACE_DIR}/{USER}.face.icon", os.path.expanduser("~/.face.icon")):
+            if os.path.isfile(path):
+                pm = QPixmap(path)
+                if not pm.isNull():
+                    self.preview.set_pixmap(pm)
+                    return
+
+    @staticmethod
+    def is_picture(path):
+        try:
+            with open(path, "rb") as f:
+                head = f.read(4)
+        except OSError:
+            return False
+        return head == b"\x89PNG" or head[:3] == b"\xff\xd8\xff"
+
+    def choose(self):
+        path, _ = QFileDialog.getOpenFileName(self, t("choose_pic"), os.path.expanduser("~"),
+                                              "Images (*.png *.jpg *.jpeg)")
+        if not path:
+            return
+        if not self.is_picture(path) or os.path.getsize(path) > 20 * 1024 * 1024:
+            self.msg.setText(t("pic_bad"))
+            return
+        img = QImage(path)
+        if img.isNull():
+            self.msg.setText(t("pic_bad"))
+            return
+        side = min(img.width(), img.height())
+        img = img.copy((img.width() - side) // 2, (img.height() - side) // 2, side, side)
+        img = img.scaled(512, 512, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        self.chosen = img
+        self.preview.set_pixmap(QPixmap.fromImage(img))
+        self.b_apply.setEnabled(True)
+        self.msg.setText("")
+
+    def apply(self):
+        if self.chosen is None:
+            return
+        tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+        tmp.close()
+        self.chosen.save(tmp.name, "PNG")
+        shutil.copyfile(tmp.name, os.path.expanduser("~/.face.icon"))
+        dest = f"{FACE_DIR}/{USER}.face.icon"
+
+        def done(code, _out):
+            os.unlink(tmp.name)
+            self.b_apply.setEnabled(False)
+            self.msg.setText(t("pic_done") if code == 0 else t("failed", c=code))
+
+        if not self.app.runner.run(["install", "-Dm644", tmp.name, dest], root=True, done=done):
+            os.unlink(tmp.name)
+
+    def reset(self):
+        try:
+            os.remove(os.path.expanduser("~/.face.icon"))
+        except OSError:
+            pass
+
+        def done(code, _out):
+            self.chosen = None
+            self.preview.set_pixmap(None)
+            self.msg.setText(t("pic_removed") if code == 0 else t("failed", c=code))
+
+        self.app.runner.run(["rm", "-f", f"{FACE_DIR}/{USER}.face.icon"], root=True, done=done)
+
+
+class CleanPage(Page):
+    def __init__(self, app):
+        super().__init__(app, t("nav_clean"))
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        self.c_cache = card(t("cache"), "…")
+        self.c_orph = card(t("orphans"), "…")
+        row.addWidget(self.c_cache)
+        row.addWidget(self.c_orph)
+        self.lay.addLayout(row)
+        row2 = QHBoxLayout()
+        self.b_cache = button(t("clean_cache"), self.clean_cache, True)
+        self.b_orph = button(t("clean_orphans"), self.clean_orphans, True)
+        self.b_ref = button(t("refresh"), self.refresh)
+        for b in (self.b_cache, self.b_orph, self.b_ref):
+            row2.addWidget(b)
+        row2.addStretch(1)
+        self.lay.addLayout(row2)
+        self.log = log_box()
+        self.lay.addWidget(self.log, 1)
+        self.orphans = []
+
+    def on_show(self):
+        self.refresh()
+
+    def refresh(self):
+        size = read(["du", "-sh", "/var/cache/pacman/pkg"]).split("\t")[0] or "?"
+        self.c_cache.value.setText(size)
+        out = read(["pacman", "-Qdtq"])
+        self.orphans = [n for n in out.splitlines() if NAME_RE.match(n)]
+        self.c_orph.value.setText(str(len(self.orphans)) if self.orphans else t("none"))
+        self.b_orph.setEnabled(bool(self.orphans))
+
+    def clean_cache(self):
+        self.log.clear()
+        cmd = ["paccache", "-rk1"] if shutil.which("paccache") else ["pacman", "-Sc", "--noconfirm"]
+        self.app.runner.run(cmd, self.log, lambda c, o: self.refresh(), root=True)
+
+    def clean_orphans(self):
+        if not self.orphans:
+            return
+        self.log.clear()
+        self.app.runner.run(["pacman", "-Rns", "--noconfirm", *self.orphans], self.log,
+                            lambda c, o: self.refresh(), root=True)
+
+
+class PackagesPage(Page):
+    def __init__(self, app):
+        super().__init__(app, t("nav_packages"))
+        row = QHBoxLayout()
+        self.q = QLineEdit()
+        self.q.setPlaceholderText(t("search"))
+        self.q.returnPressed.connect(self.find)
+        row.addWidget(self.q, 1)
+        row.addWidget(button(t("find"), self.find, True))
+        self.lay.addLayout(row)
+        self.list = QListWidget()
+        self.lay.addWidget(self.list, 1)
+        row2 = QHBoxLayout()
+        self.b_in = button(t("install"), self.install, True)
+        self.b_rm = button(t("remove"), self.remove)
+        row2.addWidget(self.b_in)
+        row2.addWidget(self.b_rm)
+        row2.addStretch(1)
+        self.lay.addLayout(row2)
+        self.log = log_box()
+        self.log.setMaximumHeight(130)
+        self.lay.addWidget(self.log)
+
+    def find(self):
+        term = self.q.text().strip()
+        self.list.clear()
+        if not term:
+            return
+        out = read(["pacman", "-Ss", "--color", "never", term])
+        lines = out.splitlines()
+        for i in range(0, len(lines) - 1, 2):
+            head, desc = lines[i], lines[i + 1].strip()
+            m = re.match(r"^\S+/(\S+)\s+(\S+)(.*)$", head)
+            if not m or not NAME_RE.match(m.group(1)):
+                continue
+            name, ver, rest = m.groups()
+            mark = f"  [{t('installed')}]" if "installed" in rest.lower() else ""
+            item = self.list.addItem(f"{name}  {ver}{mark}\n{desc}")
+            self.list.item(self.list.count() - 1).setData(Qt.ItemDataRole.UserRole, name)
+            if self.list.count() >= 60:
+                break
+
+    def selected(self):
+        it = self.list.currentItem()
+        return it.data(Qt.ItemDataRole.UserRole) if it else None
+
+    def install(self):
+        n = self.selected()
+        if n:
+            self.log.clear()
+            self.app.runner.run(["pacman", "-S", "--noconfirm", "--needed", n], self.log, lambda c, o: self.find_keep(), root=True)
+
+    def remove(self):
+        n = self.selected()
+        if n:
+            self.log.clear()
+            self.app.runner.run(["pacman", "-Rns", "--noconfirm", n], self.log, lambda c, o: self.find_keep(), root=True)
+
+    def find_keep(self):
+        self.find()
+
+
+class Tools(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("root")
+        self.setWindowTitle(t("title"))
+        self.resize(1000, 680)
+        self.runner = Runner(self)
+        self.update_summary = "—"
+
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        side = QFrame()
+        side.setObjectName("side")
+        side.setFixedWidth(210)
+        sl = QVBoxLayout(side)
+        sl.setContentsMargins(14, 18, 14, 16)
+        sl.setSpacing(4)
+        head = QHBoxLayout()
+        pm = logo_pixmap()
+        if pm is not None:
+            lg = QLabel()
+            lg.setPixmap(pm.scaled(52, 52, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            lg.setFixedSize(26, 26)
+            lg.setScaledContents(True)
+            head.addWidget(lg)
+        head.addWidget(label("LIGHT TOOLS", "brand", False))
+        head.addStretch(1)
+        sl.addLayout(head)
+        sl.addSpacing(18)
+
+        self.stack = QStackedWidget()
+        self.pages = [HomePage(self), UpdatesPage(self), ProfilePage(self), CleanPage(self), PackagesPage(self)]
+        self.navs = []
+        for i, (key, page) in enumerate(zip(("nav_home", "nav_updates", "nav_profile", "nav_clean", "nav_packages"),
+                                            self.pages)):
+            b = QPushButton(t(key))
+            b.setObjectName("nav")
+            b.setCheckable(True)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, n=i: self.show_page(n))
+            self.navs.append(b)
+            sl.addWidget(b)
+            self.stack.addWidget(page)
+        sl.addStretch(1)
+        root.addWidget(side)
+        root.addWidget(self.stack, 1)
+        self.show_page(0)
+
+    def show_page(self, n):
+        for i, b in enumerate(self.navs):
+            b.setChecked(i == n)
+        self.stack.setCurrentIndex(n)
+        self.pages[n].on_show()
+
+    def closeEvent(self, e):
+        self.runner.password = None
+        super().closeEvent(e)
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setStyleSheet(STYLE)
+    w = Tools()
+    w.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
