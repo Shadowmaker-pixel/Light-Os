@@ -14,7 +14,7 @@ import subprocess
 import sys
 from zoneinfo import available_timezones
 
-from PyQt6.QtCore import QProcess, Qt, QTimer
+from PyQt6.QtCore import QPointF, QProcess, Qt, QTimer
 from PyQt6.QtGui import QColor, QCursor, QFont, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
@@ -652,8 +652,40 @@ class Radio(QWidget):
             p.drawEllipse(self.rect().adjusted(d, d, -d, -d))
 
 
+class CheckMark(QWidget):
+    """Square check box: filled with a tick when on."""
+    def __init__(self, on):
+        super().__init__()
+        self.on = on
+        self.setFixedSize(px(18), px(18))
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = self.rect().adjusted(1, 1, -1, -1)
+        rad = px(5)
+        if self.on:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor("#d9f1ff"))
+            p.drawRoundedRect(r, rad, rad)
+            pen = QPen(QColor("#101820"), max(px(2), 2))
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            w, h = r.width(), r.height()
+            x0, y0 = r.x(), r.y()
+            p.drawPolyline([QPointF(x0 + w * 0.24, y0 + h * 0.54),
+                            QPointF(x0 + w * 0.43, y0 + h * 0.72),
+                            QPointF(x0 + w * 0.77, y0 + h * 0.30)])
+        else:
+            p.setPen(QPen(QColor("#606873"), 1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(r, rad, rad)
+
+
 class OptionCard(QPushButton):
-    def __init__(self, icon, title, desc, selected=False, enabled=True):
+    def __init__(self, icon, title, desc, selected=False, enabled=True, check=False):
         super().__init__()
         self.setObjectName("option")
         self.setProperty("selected", selected)
@@ -672,7 +704,7 @@ class OptionCard(QPushButton):
         mid.addWidget(mklabel(desc, "optDesc"))
         h.addWidget(ic)
         h.addLayout(mid, 1)
-        h.addWidget(Radio(selected))
+        h.addWidget(CheckMark(selected) if check else Radio(selected))
         for lab in self.findChildren(QLabel):
             lab.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             if not enabled and lab.objectName() in ("optTitle", "optDesc"):
@@ -1194,7 +1226,7 @@ class Installer(QWidget):
     def step_8(self):
         self.head(8, self.t("s6_title"), self.t("s6_lead"))
         c = self.cfg
-        simple = OptionCard("✦", self.t("simple_t"), self.t("simple_d"), selected=c["simple"])
+        simple = OptionCard("✦", self.t("simple_t"), self.t("simple_d"), selected=c["simple"], check=True)
         simple.clicked.connect(self.toggle_simple)
         self.body.addWidget(simple)
         self.body.addSpacing(px(6))
