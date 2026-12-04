@@ -14,6 +14,7 @@ Rectangle {
     readonly property color muted: "#9298a2"
     readonly property string face: "Inter, DejaVu Sans, sans-serif"
     property bool busy: false
+    readonly property bool hasBg: config.background ? String(config.background).charAt(0) === "/" : false
 
     // All accounts in order; the login name is the selected one (no typing).
     property var users: []
@@ -71,8 +72,16 @@ Rectangle {
             waves.requestPaint()
         }
     }
+    Image {
+        anchors.fill: parent
+        visible: root.hasBg
+        source: root.hasBg ? "file://" + config.background : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+    }
     Canvas {
         id: waves
+        visible: !root.hasBg
         anchors.fill: parent
         onPaint: {
             var ctx = getContext("2d")

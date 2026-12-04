@@ -175,8 +175,10 @@ install -Dm755 /usr/share/lightos/lightos-set-avatar /mnt/usr/local/bin/lightos-
 # Light Tools app
 install -Dm755 /usr/share/lightos/lightos-tools /mnt/usr/local/bin/lightos-tools
 install -Dm755 /usr/share/lightos/lightos-wallpaper /mnt/usr/local/bin/lightos-wallpaper
-mkdir -p /mnt/usr/share/backgrounds/lightos
-cp /usr/share/lightos/wallpapers/*.jpg /mnt/usr/share/backgrounds/lightos/
+mkdir -p /mnt/usr/share/backgrounds/lightos /mnt/usr/share/backgrounds/lightos-login
+cp /usr/share/lightos/wallpapers/desktop/* /mnt/usr/share/backgrounds/lightos/
+cp /usr/share/lightos/wallpapers/sddm/* /mnt/usr/share/backgrounds/lightos-login/
+chmod -R a+rX /mnt/usr/share/backgrounds
 install -Dm644 /usr/share/lightos/lightos-tools.desktop /mnt/usr/share/applications/lightos-tools.desktop
 install -Dm644 /usr/share/lightos/logo.png /mnt/usr/share/icons/hicolor/512x512/apps/lightos-tools.png
 
