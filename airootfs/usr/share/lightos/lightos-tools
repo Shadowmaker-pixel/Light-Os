@@ -1,24 +1,97 @@
 #!/usr/bin/env python3
 """Light Tools: one window for the everyday Linux jobs (updates, profile picture, clean-up, packages)."""
 import getpass
+import json
 import os
 import re
 import shutil
 import sys
 import tempfile
 
-from PyQt6.QtCore import QProcess, QRectF, Qt, QTimer
+from PyQt6.QtCore import QPointF, QProcess, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap
-from PyQt6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
-                             QLineEdit, QListWidget, QPlainTextEdit, QPushButton, QStackedWidget,
-                             QVBoxLayout, QWidget, QMessageBox)
+from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
+                             QInputDialog, QLabel, QLineEdit, QListWidget, QPlainTextEdit, QProgressBar,
+                             QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
-DE = os.environ.get("LC_ALL", os.environ.get("LANG", "")).startswith("de")
 USER = getpass.getuser()
 FACE_DIR = "/usr/share/sddm/faces"
 NAME_RE = re.compile(r"^[a-z0-9@._+-]+$")
 LOGO_PATHS = ["/usr/share/icons/hicolor/512x512/apps/lightos-tools.png",
               os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")]
+SETTINGS_FILE = os.path.expanduser("~/.config/lightos-tools/settings.json")
+
+# ---- settings (saved per user) ----
+DEFAULTS = {"theme": "midnight", "language": "auto", "ask_password": False, "auto_check": True}
+SETTINGS = dict(DEFAULTS)
+
+
+def load_settings():
+    try:
+        with open(SETTINGS_FILE) as f:
+            data = json.load(f)
+        for k, v in DEFAULTS.items():
+            if isinstance(data.get(k), type(v)):
+                SETTINGS[k] = data[k]
+    except (OSError, ValueError):
+        pass
+    if SETTINGS["theme"] not in THEMES:
+        SETTINGS["theme"] = DEFAULTS["theme"]
+    if SETTINGS["language"] not in ("auto", "de", "en"):
+        SETTINGS["language"] = "auto"
+
+
+def save_settings():
+    try:
+        os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
+        with open(SETTINGS_FILE, "w") as f:
+            json.dump(SETTINGS, f)
+    except OSError:
+        pass
+
+
+def is_german():
+    lang = SETTINGS["language"]
+    if lang == "auto":
+        return os.environ.get("LC_ALL", os.environ.get("LANG", "")).startswith("de")
+    return lang == "de"
+
+
+# ---- themes ----
+THEMES = {
+    "midnight": {"name": ("Mitternacht", "Midnight"), "dark": True,
+                 "bg": "#08090b", "side": "#0c0d10", "panel": "#101114", "panel2": "#14161a", "line": "#25282d",
+                 "line2": "#343a42", "text": "#f4f5f7", "text2": "#d8dde3", "muted": "#9298a2", "input": "#090a0c",
+                 "accent": "#d9f1ff", "accent_hover": "#eff9ff", "accent_text": "#101820",
+                 "accent_soft": "#14232d", "accent_line": "#b4e6ff", "good": "#7ee787", "bad": "#ec9292"},
+    "gold": {"name": ("Gold", "Gold"), "dark": True,
+             "bg": "#0a0907", "side": "#0e0d0a", "panel": "#14120e", "panel2": "#1a1712", "line": "#2b2820",
+             "line2": "#3d382c", "text": "#f7f5ef", "text2": "#e0dccf", "muted": "#a39d8c", "input": "#0b0a07",
+             "accent": "#ffd21e", "accent_hover": "#ffe066", "accent_text": "#1a1400",
+             "accent_soft": "#2a2410", "accent_line": "#ffd21e", "good": "#9be37e", "bad": "#ee8f7a"},
+    "ocean": {"name": ("Ozean", "Ocean"), "dark": True,
+              "bg": "#060d12", "side": "#09131a", "panel": "#0c1820", "panel2": "#102029", "line": "#1e3340",
+              "line2": "#2b4658", "text": "#f0f7fb", "text2": "#cfe1ec", "muted": "#8aa3b3", "input": "#071016",
+              "accent": "#4cc9f0", "accent_hover": "#7bdaf5", "accent_text": "#04141c",
+              "accent_soft": "#0f2b38", "accent_line": "#4cc9f0", "good": "#7ee787", "bad": "#f09090"},
+    "forest": {"name": ("Wald", "Forest"), "dark": True,
+               "bg": "#070b08", "side": "#0a100b", "panel": "#0e1510", "panel2": "#131c15", "line": "#223024",
+               "line2": "#30443a", "text": "#f1f7f2", "text2": "#d2e0d5", "muted": "#8fa595", "input": "#080d09",
+               "accent": "#7ee787", "accent_hover": "#a3f0a9", "accent_text": "#06140a",
+               "accent_soft": "#13291a", "accent_line": "#7ee787", "good": "#7ee787", "bad": "#ee9a9a"},
+    "light": {"name": ("Hell", "Light"), "dark": False,
+              "bg": "#f3f5f7", "side": "#e9ecf0", "panel": "#ffffff", "panel2": "#f6f7f9", "line": "#d5d9df",
+              "line2": "#c3c9d1", "text": "#14171a", "text2": "#2a2f35", "muted": "#6a7280", "input": "#ffffff",
+              "accent": "#1d2733", "accent_hover": "#2c3b4c", "accent_text": "#ffffff",
+              "accent_soft": "#e3eef8", "accent_line": "#3b82c4", "good": "#1f8a3b", "bad": "#c0392b"},
+}
+load_settings()
+
+
+def T():
+    """Colors of the active theme."""
+    return THEMES[SETTINGS["theme"]]
+
 
 TEXT = {
     "title": ("Light Tools", "Light Tools"),
@@ -27,6 +100,8 @@ TEXT = {
     "nav_profile": ("Profilbild", "Profile picture"),
     "nav_clean": ("Aufräumen", "Clean up"),
     "nav_packages": ("Programme", "Programs"),
+    "nav_settings": ("Einstellungen", "Settings"),
+    "hello": ("Hallo, {u}", "Hello, {u}"),
     "os": ("System", "System"), "kernel": ("Kernel", "Kernel"), "uptime": ("Laufzeit", "Uptime"),
     "ram": ("Arbeitsspeicher", "Memory"), "disk": ("Festplatte", "Disk"),
     "updates_state": ("Updates", "Updates"),
@@ -35,6 +110,7 @@ TEXT = {
     "n_updates": ("{n} Updates verfügbar", "{n} updates available"),
     "check": ("Nach Updates suchen", "Check for updates"),
     "update_all": ("Alles aktualisieren", "Update everything"),
+    "update_now": ("Jetzt aktualisieren", "Update now"),
     "choose_pic": ("Bild wählen …", "Choose picture …"),
     "apply": ("Übernehmen", "Apply"),
     "reset": ("Zurücksetzen", "Reset"),
@@ -54,42 +130,79 @@ TEXT = {
     "done": ("Fertig.", "Done."), "failed": ("Fehlgeschlagen (Code {c}).", "Failed (code {c})."),
     "busy": ("Bitte warten …", "Please wait …"),
     "none": ("keine", "none"),
+    "set_theme": ("Design", "Theme"),
+    "set_language": ("Sprache", "Language"),
+    "lang_auto": ("Automatisch", "Automatic"), "lang_de": ("Deutsch", "Deutsch"), "lang_en": ("English", "English"),
+    "set_options": ("Verhalten", "Behavior"),
+    "opt_ask": ("Passwort bei jeder Aktion abfragen", "Ask for the password on every action"),
+    "opt_auto": ("Beim Start nach Updates suchen", "Check for updates on start"),
+    "lead_updates": ("Neue Versionen für System und Programme.", "New versions for the system and programs."),
+    "lead_clean": ("Platz schaffen auf der Festplatte.", "Free up space on the disk."),
+    "lead_packages": ("Programme suchen, installieren und entfernen.", "Find, install and remove programs."),
+    "lead_settings": ("Aussehen und Verhalten von Light Tools.", "Look and behavior of Light Tools."),
+    "lead_home": ("Alles Wichtige auf einen Blick.", "Everything important at a glance."),
 }
 
 
 def t(key, **kw):
-    s = TEXT[key][0 if DE else 1]
+    s = TEXT[key][0 if is_german() else 1]
     return s.format(**kw) if kw else s
 
 
-STYLE = """
-* { font-family: 'Inter', 'DejaVu Sans', sans-serif; font-size: 13px; color: #d8dde3; }
-QWidget#root { background: #08090b; }
-QFrame#side { background: #0c0d10; border-right: 1px solid #1d2024; }
-QLabel#brand { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: #f4f5f7; }
-QPushButton#nav { text-align: left; padding: 10px 14px; border: 1px solid transparent; border-radius: 9px;
-                  background: transparent; color: #9298a2; }
-QPushButton#nav:hover { background: #14161a; color: #f4f5f7; }
-QPushButton#nav:checked { background: #14181d; border-color: #2a3a46; color: #f4f5f7; }
-QLabel#h1 { font-size: 26px; font-weight: 600; color: #f4f5f7; }
-QLabel#muted { color: #9298a2; }
-QFrame#card { background: #101114; border: 1px solid #25282d; border-radius: 12px; }
-QLabel#cardTitle { color: #9298a2; font-size: 12px; }
-QLabel#cardValue { font-size: 16px; font-weight: 600; color: #f4f5f7; }
-QPushButton#btn { padding: 9px 16px; border-radius: 9px; border: 1px solid #343a42; background: #14161a; color: #f4f5f7; }
-QPushButton#btn:hover { background: #1a1d22; }
-QPushButton#btn:disabled { color: #555b64; border-color: #22262b; }
-QPushButton#btn[kind="primary"] { background: #d9f1ff; color: #101820; border-color: #d9f1ff; font-weight: 600; }
-QPushButton#btn[kind="primary"]:hover { background: #eff9ff; }
-QPushButton#btn[kind="primary"]:disabled { background: #2a3238; color: #6b747d; border-color: #2a3238; }
-QLineEdit { background: #090a0c; border: 1px solid #30343b; border-radius: 9px; padding: 9px 12px; color: #f4f5f7; }
-QLineEdit:focus { border-color: #b4e6ff; }
-QListWidget, QPlainTextEdit { background: #090a0c; border: 1px solid #25282d; border-radius: 10px; padding: 6px; }
-QListWidget::item { padding: 7px 8px; border-radius: 6px; }
-QListWidget::item:selected { background: #14232d; color: #f4f5f7; }
-QPlainTextEdit { font-family: 'DejaVu Sans Mono', monospace; font-size: 12px; color: #aab1ba; }
-QDialog, QMessageBox, QInputDialog { background: #101114; }
+STYLE_TEMPLATE = """
+* {{ font-family: 'Inter', 'DejaVu Sans', sans-serif; font-size: 13px; color: {text2}; }}
+QWidget#root {{ background: {bg}; }}
+QFrame#side {{ background: {side}; border-right: 1px solid {line}; }}
+QLabel#brand {{ font-size: 12px; font-weight: 700; letter-spacing: 2px; color: {text}; }}
+QPushButton#nav {{ text-align: left; padding: 0; border: 1px solid transparent; border-radius: 10px; background: transparent; }}
+QPushButton#nav:hover {{ background: {panel2}; }}
+QPushButton#nav:checked {{ background: {accent_soft}; border-color: {line2}; }}
+QLabel#navIcon {{ font-size: 15px; color: {muted}; background: transparent; }}
+QLabel#navText {{ color: {muted}; background: transparent; font-size: 13px; }}
+QPushButton#nav:checked QLabel#navIcon {{ color: {accent_line}; }}
+QPushButton#nav:checked QLabel#navText {{ color: {text}; font-weight: 600; }}
+QLabel#badge {{ background: {accent}; color: {accent_text}; border-radius: 9px; padding: 1px 7px; font-size: 11px; font-weight: 700; }}
+QLabel#h1 {{ font-size: 26px; font-weight: 600; color: {text}; }}
+QLabel#h2 {{ font-size: 13px; font-weight: 600; color: {muted}; letter-spacing: 1px; }}
+QLabel#muted {{ color: {muted}; }}
+QLabel#good {{ color: {good}; }}
+QLabel#bad {{ color: {bad}; }}
+QFrame#card {{ background: {panel}; border: 1px solid {line}; border-radius: 14px; }}
+QFrame#hero {{ background: {accent_soft}; border: 1px solid {line2}; border-radius: 16px; }}
+QLabel#cardTitle {{ color: {muted}; font-size: 12px; background: transparent; }}
+QLabel#cardValue {{ font-size: 16px; font-weight: 600; color: {text}; background: transparent; }}
+QLabel#heroTitle {{ font-size: 22px; font-weight: 600; color: {text}; background: transparent; }}
+QLabel#cardIcon {{ font-size: 18px; color: {accent_line}; background: transparent; }}
+QPushButton#btn {{ padding: 9px 16px; border-radius: 10px; border: 1px solid {line2}; background: {panel2}; color: {text}; }}
+QPushButton#btn:hover {{ background: {line}; }}
+QPushButton#btn:disabled {{ color: {muted}; border-color: {line}; background: {panel}; }}
+QPushButton#btn[kind="primary"] {{ background: {accent}; color: {accent_text}; border-color: {accent}; font-weight: 600; }}
+QPushButton#btn[kind="primary"]:hover {{ background: {accent_hover}; }}
+QPushButton#btn[kind="primary"]:disabled {{ background: {line}; color: {muted}; border-color: {line}; }}
+QPushButton#tile {{ text-align: left; padding: 0; border: 1px solid {line}; border-radius: 14px; background: {panel}; }}
+QPushButton#tile:hover {{ background: {panel2}; border-color: {line2}; }}
+QPushButton#theme {{ padding: 0; border: 1px solid {line}; border-radius: 14px; background: {panel}; }}
+QPushButton#theme:hover {{ background: {panel2}; }}
+QPushButton#theme:checked {{ border: 2px solid {accent_line}; background: {accent_soft}; }}
+QPushButton#seg {{ padding: 8px 18px; border-radius: 10px; border: 1px solid {line2}; background: {panel}; color: {muted}; }}
+QPushButton#seg:checked {{ background: {accent}; color: {accent_text}; border-color: {accent}; font-weight: 600; }}
+QLineEdit {{ background: {input}; border: 1px solid {line2}; border-radius: 10px; padding: 9px 12px; color: {text}; }}
+QLineEdit:focus {{ border-color: {accent_line}; }}
+QListWidget, QPlainTextEdit {{ background: {input}; border: 1px solid {line}; border-radius: 12px; padding: 6px; }}
+QListWidget::item {{ padding: 8px 10px; border-radius: 8px; }}
+QListWidget::item:selected {{ background: {accent_soft}; color: {text}; }}
+QPlainTextEdit {{ font-family: 'DejaVu Sans Mono', monospace; font-size: 12px; color: {muted}; }}
+QProgressBar {{ background: transparent; border: none; max-height: 3px; }}
+QProgressBar::chunk {{ background: {accent_line}; border-radius: 1px; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: {line2}; border-radius: 4px; min-height: 30px; }}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+QDialog, QMessageBox, QInputDialog {{ background: {panel}; }}
 """
+
+
+def build_style():
+    return STYLE_TEMPLATE.format(**THEMES[SETTINGS["theme"]])
 
 
 def logo_pixmap():
@@ -119,17 +232,46 @@ def button(text, slot, primary=False):
     return b
 
 
-def card(title, value):
+def card(title, value, icon=None):
     f = QFrame()
     f.setObjectName("card")
-    v = QVBoxLayout(f)
-    v.setContentsMargins(16, 14, 16, 14)
-    v.setSpacing(4)
+    h = QHBoxLayout(f)
+    h.setContentsMargins(16, 14, 16, 14)
+    h.setSpacing(12)
+    if icon:
+        ic = label(icon, "cardIcon", False)
+        ic.setFixedWidth(26)
+        h.addWidget(ic)
+    v = QVBoxLayout()
+    v.setSpacing(3)
     v.addWidget(label(title, "cardTitle", False))
     val = label(value, "cardValue", False)
     v.addWidget(val)
+    h.addLayout(v, 1)
     f.value = val
     return f
+
+
+def tile(icon, title, sub, slot):
+    b = QPushButton()
+    b.setObjectName("tile")
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    b.setFixedHeight(74)
+    h = QHBoxLayout(b)
+    h.setContentsMargins(16, 12, 16, 12)
+    h.setSpacing(12)
+    ic = label(icon, "cardIcon", False)
+    ic.setFixedWidth(28)
+    v = QVBoxLayout()
+    v.setSpacing(2)
+    v.addWidget(label(title, "cardValue", False))
+    v.addWidget(label(sub, "cardTitle", False))
+    h.addWidget(ic)
+    h.addLayout(v, 1)
+    for lab in b.findChildren(QLabel):
+        lab.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+    b.clicked.connect(lambda _=False: slot())
+    return b
 
 
 def read(cmd, default=""):
@@ -141,6 +283,59 @@ def read(cmd, default=""):
     return bytes(p.readAllStandardOutput()).decode(errors="replace").strip() or default
 
 
+class Switch(QWidget):
+    toggled = pyqtSignal(bool)
+
+    def __init__(self, on=False):
+        super().__init__()
+        self.on = on
+        self.setFixedSize(44, 24)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mousePressEvent(self, _e):
+        self.on = not self.on
+        self.update()
+        self.toggled.emit(self.on)
+
+    def paintEvent(self, _e):
+        c = T()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(c["accent"] if self.on else c["line2"]))
+        p.drawRoundedRect(QRectF(0, 0, 44, 24), 12, 12)
+        p.setBrush(QColor(c["accent_text"] if self.on else c["muted"]))
+        x = 23 if self.on else 3
+        p.drawEllipse(QRectF(x, 3, 18, 18))
+
+
+class Swatch(QWidget):
+    """Little preview of a theme."""
+
+    def __init__(self, key):
+        super().__init__()
+        self.key = key
+        self.setFixedSize(126, 56)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def paintEvent(self, _e):
+        c = THEMES[self.key]
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(QColor(c["line2"]), 1))
+        p.setBrush(QColor(c["bg"]))
+        p.drawRoundedRect(QRectF(0.5, 0.5, 125, 55), 9, 9)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(c["side"]))
+        p.drawRoundedRect(QRectF(6, 6, 24, 44), 5, 5)
+        p.setBrush(QColor(c["panel"]))
+        p.drawRoundedRect(QRectF(36, 6, 84, 20), 5, 5)
+        p.setBrush(QColor(c["accent"]))
+        p.drawRoundedRect(QRectF(36, 32, 40, 18), 5, 5)
+        p.setBrush(QColor(c["muted"]))
+        p.drawRoundedRect(QRectF(82, 38, 38, 6), 3, 3)
+
+
 class Runner:
     """Runs commands; root commands go through sudo -S with a password asked once per session."""
 
@@ -148,6 +343,7 @@ class Runner:
         self.parent = parent
         self.password = None
         self.proc = None
+        self.on_busy = None  # called with True/False
 
     def ask_password(self):
         pw, ok = QInputDialog.getText(self.parent, t("pw_title"), t("pw_text", u=USER),
@@ -158,14 +354,16 @@ class Runner:
         return False
 
     def run(self, cmd, log=None, done=None, root=False):
-        """done(exit_code) is called when the command ends. Returns False if nothing was started."""
+        """done(exit_code, output) is called when the command ends. Returns False if nothing was started."""
         if self.proc is not None:
             return False
-        if root and self.password is None and not self.ask_password():
+        if root and (self.password is None or SETTINGS["ask_password"]) and not self.ask_password():
             return False
         p = QProcess(self.parent)
         p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         self.proc = p
+        if self.on_busy:
+            self.on_busy(True)
         text = []
 
         def on_out():
@@ -177,12 +375,18 @@ class Runner:
                 log.ensureCursorVisible()
 
         def on_done(code, _status):
+            if self.proc is None:
+                return
             self.proc = None
+            if self.on_busy:
+                self.on_busy(False)
             if root and code != 0 and re.search(r"incorrect password|Sorry, try again|no password was provided",
                                                 "".join(text)):
                 self.password = None
                 if log is not None:
                     log.appendPlainText(t("pw_wrong") + "\n")
+            if root and SETTINGS["ask_password"]:
+                self.password = None
             if done:
                 done(code, "".join(text))
 
@@ -208,11 +412,12 @@ class Page(QWidget):
         super().__init__()
         self.app = app
         self.lay = QVBoxLayout(self)
-        self.lay.setContentsMargins(36, 32, 36, 28)
+        self.lay.setContentsMargins(40, 34, 40, 28)
         self.lay.setSpacing(14)
         self.lay.addWidget(label(title, "h1", False))
         if lead:
             self.lay.addWidget(label(lead, "muted"))
+            self.lay.addSpacing(6)
 
     def on_show(self):
         pass
@@ -221,34 +426,101 @@ class Page(QWidget):
 def log_box():
     box = QPlainTextEdit()
     box.setReadOnly(True)
-    box.setMinimumHeight(150)
+    box.setMinimumHeight(140)
     return box
+
+
+class AvatarPreview(QWidget):
+    def __init__(self, size=160):
+        super().__init__()
+        self.size_px = size
+        self.setFixedSize(size, size)
+        self.pix = None
+        self.refresh_from_disk()
+
+    def refresh_from_disk(self):
+        for path in (f"{FACE_DIR}/{USER}.face.icon", os.path.expanduser("~/.face.icon")):
+            if os.path.isfile(path):
+                pm = QPixmap(path)
+                if not pm.isNull():
+                    self.pix = pm
+                    return
+
+    def set_pixmap(self, pm):
+        self.pix = pm
+        self.update()
+
+    def paintEvent(self, _e):
+        c = T()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(2, 2, self.width() - 4, self.height() - 4)
+        path = QPainterPath()
+        path.addEllipse(r)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(c["panel2"]))
+        p.drawPath(path)
+        if self.pix is not None and not self.pix.isNull():
+            p.setClipPath(path)
+            side = min(self.pix.width(), self.pix.height())
+            sx, sy = (self.pix.width() - side) // 2, (self.pix.height() - side) // 2
+            p.drawPixmap(r.toRect(), self.pix, QRectF(sx, sy, side, side).toRect())
+            p.setClipping(False)
+        else:
+            p.setPen(QColor(c["accent_line"]))
+            f = QFont(self.font())
+            f.setPixelSize(int(self.size_px * 0.4))
+            f.setWeight(QFont.Weight.DemiBold)
+            p.setFont(f)
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, USER[:1].upper())
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(c["line2"]), 2))
+        p.drawEllipse(r)
 
 
 class HomePage(Page):
     def __init__(self, app):
         super().__init__(app, t("nav_home"))
-        grid = QHBoxLayout()
+        hero = QFrame()
+        hero.setObjectName("hero")
+        hh = QHBoxLayout(hero)
+        hh.setContentsMargins(22, 20, 22, 20)
+        hh.setSpacing(18)
+        self.avatar = AvatarPreview(68)
+        hh.addWidget(self.avatar)
+        mid = QVBoxLayout()
+        mid.setSpacing(4)
+        mid.addWidget(label(t("hello", u=USER), "heroTitle", False))
+        self.state = label("", "muted", False)
+        mid.addWidget(self.state)
+        hh.addLayout(mid, 1)
+        self.b_update = button(t("update_now"), lambda: app.show_page(1), True)
+        hh.addWidget(self.b_update)
+        self.lay.addWidget(hero)
+
+        grid = QGridLayout()
         grid.setSpacing(12)
-        self.cards = {k: card(t(k), "…") for k in ("os", "kernel", "uptime")}
-        for c in self.cards.values():
-            grid.addWidget(c)
+        self.cards = {}
+        for i, (key, icon) in enumerate((("os", "◈"), ("kernel", "⌬"), ("uptime", "◷"),
+                                         ("ram", "▥"), ("disk", "▤"))):
+            self.cards[key] = card(t(key), "…", icon)
+            grid.addWidget(self.cards[key], i // 3, i % 3)
         self.lay.addLayout(grid)
-        grid2 = QHBoxLayout()
-        grid2.setSpacing(12)
-        self.cards2 = {k: card(t(k), "…") for k in ("ram", "disk", "updates_state")}
-        for c in self.cards2.values():
-            grid2.addWidget(c)
-        self.lay.addLayout(grid2)
-        row = QHBoxLayout()
-        row.addWidget(button(t("nav_updates"), lambda: app.show_page(1), True))
-        row.addWidget(button(t("nav_profile"), lambda: app.show_page(2)))
-        row.addWidget(button(t("nav_clean"), lambda: app.show_page(3)))
-        row.addStretch(1)
-        self.lay.addLayout(row)
+
+        self.lay.addSpacing(6)
+        tiles = QGridLayout()
+        tiles.setSpacing(12)
+        items = (("⟳", t("nav_updates"), t("lead_updates"), 1), ("◉", t("nav_profile"), t("pic_hint"), 2),
+                 ("✦", t("nav_clean"), t("lead_clean"), 3), ("▤", t("nav_packages"), t("lead_packages"), 4))
+        for i, (icon, title, sub, page) in enumerate(items):
+            tl = tile(icon, title, sub if len(sub) < 46 else sub[:44] + "…", lambda n=page: app.show_page(n))
+            tiles.addWidget(tl, i // 2, i % 2)
+        self.lay.addLayout(tiles)
         self.lay.addStretch(1)
 
     def on_show(self):
+        self.avatar.refresh_from_disk()
+        self.avatar.update()
         osname = "Light OS"
         try:
             for line in open("/etc/os-release"):
@@ -263,23 +535,24 @@ class HomePage(Page):
             self.cards["uptime"].value.setText(f"{secs // 3600} h {secs % 3600 // 60} min")
         except OSError:
             pass
-        mem = {}
         try:
+            mem = {}
             for line in open("/proc/meminfo"):
                 k, v = line.split(":", 1)
                 mem[k] = int(v.split()[0])
             used = (mem["MemTotal"] - mem["MemAvailable"]) / 1048576
-            self.cards2["ram"].value.setText(f"{used:.1f} / {mem['MemTotal'] / 1048576:.1f} GB")
+            self.cards["ram"].value.setText(f"{used:.1f} / {mem['MemTotal'] / 1048576:.1f} GB")
         except (OSError, KeyError, ValueError):
             pass
         du = shutil.disk_usage("/")
-        self.cards2["disk"].value.setText(f"{(du.total - du.free) / 1e9:.0f} / {du.total / 1e9:.0f} GB")
-        self.cards2["updates_state"].value.setText(self.app.update_summary)
+        self.cards["disk"].value.setText(f"{(du.total - du.free) / 1e9:.0f} / {du.total / 1e9:.0f} GB")
+        self.state.setText(self.app.update_summary)
+        self.b_update.setVisible(bool(self.app.update_count))
 
 
 class UpdatesPage(Page):
     def __init__(self, app):
-        super().__init__(app, t("nav_updates"))
+        super().__init__(app, t("nav_updates"), t("lead_updates"))
         self.status = label(t("checking"), "muted")
         self.lay.addWidget(self.status)
         self.list = QPlainTextEdit()
@@ -294,35 +567,39 @@ class UpdatesPage(Page):
         self.lay.addLayout(row)
         self.log = log_box()
         self.lay.addWidget(self.log)
-        self.count = None
+        self.checked = False
 
     def set_busy(self, on):
         for b in (self.b_check, self.b_all):
             b.setEnabled(not on)
 
     def on_show(self):
-        if self.count is None:
+        if not self.checked:
             self.check()
 
     def check(self):
+        self.checked = True
         self.status.setText(t("checking"))
         self.set_busy(True)
 
         def done(code, out):
             self.set_busy(False)
-            lines = [l for l in out.splitlines() if l.strip()]
-            if code == 2 or not lines:  # checkupdates: 2 = nothing to update
-                self.count = 0
+            lines = [l for l in (out or "").splitlines() if l.strip()]
+            if code == 2 or (code == 0 and not lines):  # checkupdates: 2 = nothing to update
                 self.list.setPlainText("")
-                self.app.update_summary = t("up_to_date")
+                self.status.setObjectName("good")
+                self.app.set_update_count(0)
                 self.status.setText(t("up_to_date"))
             elif code == 0:
-                self.count = len(lines)
                 self.list.setPlainText("\n".join(lines))
-                self.app.update_summary = t("n_updates", n=self.count)
+                self.status.setObjectName("muted")
+                self.app.set_update_count(len(lines))
                 self.status.setText(self.app.update_summary)
             else:
+                self.status.setObjectName("bad")
                 self.status.setText(t("failed", c=code))
+            self.status.style().unpolish(self.status)
+            self.status.style().polish(self.status)
 
         if not self.app.runner.run(["checkupdates"], done=done):
             self.set_busy(False)
@@ -344,7 +621,6 @@ class UpdatesPage(Page):
         def finish(code, _out=""):
             self.set_busy(False)
             self.status.setText(t("done") if code == 0 else t("failed", c=code))
-            self.count = None
             if code == 0:
                 self.check()
 
@@ -353,51 +629,12 @@ class UpdatesPage(Page):
             self.status.setText("")
 
 
-class AvatarPreview(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.setFixedSize(160, 160)
-        self.pix = None
-
-    def set_pixmap(self, pm):
-        self.pix = pm
-        self.update()
-
-    def paintEvent(self, _e):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(2, 2, self.width() - 4, self.height() - 4)
-        path = QPainterPath()
-        path.addEllipse(r)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#171a1f"))
-        p.drawPath(path)
-        if self.pix is not None and not self.pix.isNull():
-            p.setClipPath(path)
-            side = min(self.pix.width(), self.pix.height())
-            sx, sy = (self.pix.width() - side) // 2, (self.pix.height() - side) // 2
-            p.drawPixmap(r.toRect(), self.pix, QRectF(sx, sy, side, side).toRect())
-            p.setClipping(False)
-        else:
-            p.setPen(QColor("#d4eefe"))
-            f = QFont(self.font())
-            f.setPixelSize(64)
-            f.setWeight(QFont.Weight.DemiBold)
-            p.setFont(f)
-            p.drawText(r, Qt.AlignmentFlag.AlignCenter, USER[:1].upper())
-        p.setClipping(False)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(QColor("#3a4650"), 2))
-        p.drawEllipse(r)
-
-
 class ProfilePage(Page):
     def __init__(self, app):
         super().__init__(app, t("nav_profile"), t("pic_hint"))
-        self.preview = AvatarPreview()
+        self.preview = AvatarPreview(160)
         self.lay.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignLeft)
-        self.name = label(USER, "cardValue", False)
-        self.lay.addWidget(self.name)
+        self.lay.addWidget(label(USER, "cardValue", False))
         row = QHBoxLayout()
         self.b_choose = button(t("choose_pic"), self.choose)
         self.b_apply = button(t("apply"), self.apply, True)
@@ -411,15 +648,6 @@ class ProfilePage(Page):
         self.lay.addWidget(self.msg)
         self.lay.addStretch(1)
         self.chosen = None
-        self.load_current()
-
-    def load_current(self):
-        for path in (f"{FACE_DIR}/{USER}.face.icon", os.path.expanduser("~/.face.icon")):
-            if os.path.isfile(path):
-                pm = QPixmap(path)
-                if not pm.isNull():
-                    self.preview.set_pixmap(pm)
-                    return
 
     @staticmethod
     def is_picture(path):
@@ -483,11 +711,11 @@ class ProfilePage(Page):
 
 class CleanPage(Page):
     def __init__(self, app):
-        super().__init__(app, t("nav_clean"))
+        super().__init__(app, t("nav_clean"), t("lead_clean"))
         row = QHBoxLayout()
         row.setSpacing(12)
-        self.c_cache = card(t("cache"), "…")
-        self.c_orph = card(t("orphans"), "…")
+        self.c_cache = card(t("cache"), "…", "▤")
+        self.c_orph = card(t("orphans"), "…", "✦")
         row.addWidget(self.c_cache)
         row.addWidget(self.c_orph)
         self.lay.addLayout(row)
@@ -529,7 +757,7 @@ class CleanPage(Page):
 
 class PackagesPage(Page):
     def __init__(self, app):
-        super().__init__(app, t("nav_packages"))
+        super().__init__(app, t("nav_packages"), t("lead_packages"))
         row = QHBoxLayout()
         self.q = QLineEdit()
         self.q.setPlaceholderText(t("search"))
@@ -547,7 +775,7 @@ class PackagesPage(Page):
         row2.addStretch(1)
         self.lay.addLayout(row2)
         self.log = log_box()
-        self.log.setMaximumHeight(130)
+        self.log.setMaximumHeight(120)
         self.lay.addWidget(self.log)
 
     def find(self):
@@ -564,7 +792,7 @@ class PackagesPage(Page):
                 continue
             name, ver, rest = m.groups()
             mark = f"  [{t('installed')}]" if "installed" in rest.lower() else ""
-            item = self.list.addItem(f"{name}  {ver}{mark}\n{desc}")
+            self.list.addItem(f"{name}  {ver}{mark}\n{desc}")
             self.list.item(self.list.count() - 1).setData(Qt.ItemDataRole.UserRole, name)
             if self.list.count() >= 60:
                 break
@@ -577,16 +805,107 @@ class PackagesPage(Page):
         n = self.selected()
         if n:
             self.log.clear()
-            self.app.runner.run(["pacman", "-S", "--noconfirm", "--needed", n], self.log, lambda c, o: self.find_keep(), root=True)
+            self.app.runner.run(["pacman", "-S", "--noconfirm", "--needed", n], self.log,
+                                lambda c, o: self.find(), root=True)
 
     def remove(self):
         n = self.selected()
         if n:
             self.log.clear()
-            self.app.runner.run(["pacman", "-Rns", "--noconfirm", n], self.log, lambda c, o: self.find_keep(), root=True)
+            self.app.runner.run(["pacman", "-Rns", "--noconfirm", n], self.log, lambda c, o: self.find(), root=True)
 
-    def find_keep(self):
-        self.find()
+
+class SettingsPage(Page):
+    def __init__(self, app):
+        super().__init__(app, t("nav_settings"), t("lead_settings"))
+        # --- themes ---
+        self.lay.addWidget(label(t("set_theme").upper(), "h2", False))
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        self.theme_btns = {}
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        for key, th in THEMES.items():
+            b = QPushButton()
+            b.setObjectName("theme")
+            b.setCheckable(True)
+            b.setChecked(key == SETTINGS["theme"])
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFixedSize(146, 104)
+            v = QVBoxLayout(b)
+            v.setContentsMargins(10, 10, 10, 8)
+            v.setSpacing(6)
+            sw = Swatch(key)
+            v.addWidget(sw, 0, Qt.AlignmentFlag.AlignHCenter)
+            nm = label(th["name"][0 if is_german() else 1], "cardTitle", False)
+            nm.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            nm.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            v.addWidget(nm)
+            b.clicked.connect(lambda _=False, k=key: app.set_theme(k))
+            group.addButton(b)
+            row.addWidget(b)
+            self.theme_btns[key] = b
+        row.addStretch(1)
+        self.lay.addLayout(row)
+
+        # --- language ---
+        self.lay.addSpacing(8)
+        self.lay.addWidget(label(t("set_language").upper(), "h2", False))
+        lrow = QHBoxLayout()
+        lrow.setSpacing(8)
+        lgroup = QButtonGroup(self)
+        lgroup.setExclusive(True)
+        for key, txt in (("auto", t("lang_auto")), ("de", t("lang_de")), ("en", t("lang_en"))):
+            b = QPushButton(txt)
+            b.setObjectName("seg")
+            b.setCheckable(True)
+            b.setChecked(SETTINGS["language"] == key)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, k=key: app.set_language(k))
+            lgroup.addButton(b)
+            lrow.addWidget(b)
+        lrow.addStretch(1)
+        self.lay.addLayout(lrow)
+
+        # --- behavior ---
+        self.lay.addSpacing(8)
+        self.lay.addWidget(label(t("set_options").upper(), "h2", False))
+        for key, txt in (("ask_password", t("opt_ask")), ("auto_check", t("opt_auto"))):
+            f = QFrame()
+            f.setObjectName("card")
+            h = QHBoxLayout(f)
+            h.setContentsMargins(16, 12, 16, 12)
+            h.addWidget(label(txt, "cardValue", False), 1)
+            sw = Switch(SETTINGS[key])
+            sw.toggled.connect(lambda on, k=key: app.set_option(k, on))
+            h.addWidget(sw)
+            self.lay.addWidget(f)
+        self.lay.addStretch(1)
+
+
+class NavButton(QPushButton):
+    def __init__(self, icon, text):
+        super().__init__()
+        self.setObjectName("nav")
+        self.setCheckable(True)
+        self.setFixedHeight(40)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(12, 0, 10, 0)
+        h.setSpacing(10)
+        ic = label(icon, "navIcon", False)
+        ic.setFixedWidth(20)
+        h.addWidget(ic)
+        h.addWidget(label(text, "navText", False), 1)
+        self.badge = label("", "badge", False)
+        self.badge.hide()
+        h.addWidget(self.badge)
+        for lab in self.findChildren(QLabel):
+            lab.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def set_badge(self, n):
+        self.badge.setText(str(n))
+        self.badge.setVisible(n > 0)
 
 
 class Tools(QWidget):
@@ -594,55 +913,111 @@ class Tools(QWidget):
         super().__init__()
         self.setObjectName("root")
         self.setWindowTitle(t("title"))
-        self.resize(1000, 680)
+        self.resize(1040, 700)
         self.runner = Runner(self)
+        self.runner.on_busy = self.on_busy
+        self.update_count = 0
         self.update_summary = "—"
+        self.root_lay = QHBoxLayout(self)
+        self.root_lay.setContentsMargins(0, 0, 0, 0)
+        self.root_lay.setSpacing(0)
+        self.build_ui()
+        self.show_page(0)
+        if SETTINGS["auto_check"]:
+            QTimer.singleShot(500, lambda: self.pages[1].check())
 
-        root = QHBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(0)
+    def build_ui(self):
+        while self.root_lay.count():
+            item = self.root_lay.takeAt(0)
+            old = item.widget()
+            if old is not None:
+                old.hide()
+                old.setParent(None)
+                old.deleteLater()
+        self.setWindowTitle(t("title"))
         side = QFrame()
         side.setObjectName("side")
-        side.setFixedWidth(210)
+        side.setFixedWidth(220)
         sl = QVBoxLayout(side)
-        sl.setContentsMargins(14, 18, 14, 16)
+        sl.setContentsMargins(14, 20, 14, 16)
         sl.setSpacing(4)
         head = QHBoxLayout()
+        head.setSpacing(10)
         pm = logo_pixmap()
         if pm is not None:
             lg = QLabel()
-            lg.setPixmap(pm.scaled(52, 52, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-            lg.setFixedSize(26, 26)
+            lg.setPixmap(pm.scaled(64, 64, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            lg.setFixedSize(28, 28)
             lg.setScaledContents(True)
             head.addWidget(lg)
         head.addWidget(label("LIGHT TOOLS", "brand", False))
         head.addStretch(1)
         sl.addLayout(head)
-        sl.addSpacing(18)
+        sl.addSpacing(20)
 
         self.stack = QStackedWidget()
-        self.pages = [HomePage(self), UpdatesPage(self), ProfilePage(self), CleanPage(self), PackagesPage(self)]
+        self.pages = [HomePage(self), UpdatesPage(self), ProfilePage(self), CleanPage(self),
+                      PackagesPage(self), SettingsPage(self)]
+        spec = (("◈", "nav_home"), ("⟳", "nav_updates"), ("◉", "nav_profile"), ("✦", "nav_clean"),
+                ("▤", "nav_packages"), ("⚙", "nav_settings"))
         self.navs = []
-        for i, (key, page) in enumerate(zip(("nav_home", "nav_updates", "nav_profile", "nav_clean", "nav_packages"),
-                                            self.pages)):
-            b = QPushButton(t(key))
-            b.setObjectName("nav")
-            b.setCheckable(True)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
+        for i, ((icon, key), page) in enumerate(zip(spec, self.pages)):
+            b = NavButton(icon, t(key))
             b.clicked.connect(lambda _=False, n=i: self.show_page(n))
             self.navs.append(b)
+            if key == "nav_settings":
+                sl.addStretch(1)
             sl.addWidget(b)
             self.stack.addWidget(page)
-        sl.addStretch(1)
-        root.addWidget(side)
-        root.addWidget(self.stack, 1)
-        self.show_page(0)
+        self.navs[1].set_badge(self.update_count)
+
+        content = QWidget()
+        cl = QVBoxLayout(content)
+        cl.setContentsMargins(0, 0, 0, 0)
+        cl.setSpacing(0)
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 0)
+        self.bar.setTextVisible(False)
+        self.bar.setFixedHeight(3)
+        self.bar.setVisible(self.runner.busy)
+        cl.addWidget(self.bar)
+        cl.addWidget(self.stack, 1)
+        self.root_lay.addWidget(side)
+        self.root_lay.addWidget(content, 1)
+
+    # ---- state shared between pages ----
+    def on_busy(self, on):
+        self.bar.setVisible(on)
+
+    def set_update_count(self, n):
+        self.update_count = n
+        self.update_summary = t("n_updates", n=n) if n else t("up_to_date")
+        self.navs[1].set_badge(n)
 
     def show_page(self, n):
         for i, b in enumerate(self.navs):
             b.setChecked(i == n)
         self.stack.setCurrentIndex(n)
         self.pages[n].on_show()
+
+    # ---- settings ----
+    def set_theme(self, key):
+        SETTINGS["theme"] = key
+        save_settings()
+        QApplication.instance().setStyleSheet(build_style())
+        for w in self.findChildren(QWidget):
+            w.update()
+
+    def set_language(self, key):
+        SETTINGS["language"] = key
+        save_settings()
+        self.build_ui()
+        self.set_update_count(self.update_count)
+        self.show_page(5)
+
+    def set_option(self, key, value):
+        SETTINGS[key] = value
+        save_settings()
 
     def closeEvent(self, e):
         self.runner.password = None
@@ -651,7 +1026,7 @@ class Tools(QWidget):
 
 def main():
     app = QApplication(sys.argv)
-    app.setStyleSheet(STYLE)
+    app.setStyleSheet(build_style())
     w = Tools()
     w.show()
     sys.exit(app.exec())
