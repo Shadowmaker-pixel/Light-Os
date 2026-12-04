@@ -20,5 +20,6 @@ file_permissions=(
   ["/usr/local/bin/lightos-installer-session"]="0:0:755"
   ["/usr/local/bin/lightos-install-backend"]="0:0:755"
   ["/usr/local/bin/lightos-shell-setup"]="0:0:755"
+  ["/usr/share/lightos/lightos-wallpaper"]="0:0:755"
   ["/home/liveuser"]="1000:1000:750"
 )

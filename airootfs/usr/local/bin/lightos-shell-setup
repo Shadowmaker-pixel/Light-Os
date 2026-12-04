@@ -151,4 +151,9 @@ LBAR
     ;;
   *) echo "unknown shell $WM/$SHELL_ID" >&2; exit 2 ;;
 esac
+case "$SHELL_ID" in
+    caelestia|dms|noctalia|illogical-impulse|inir|lxde) ;;
+    *) autostart "lightos-wallpaper" ;;
+esac
+
 echo "shell $WM/$SHELL_ID configured"

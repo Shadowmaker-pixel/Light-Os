@@ -8,10 +8,10 @@ import shutil
 import sys
 import tempfile
 
-from PyQt6.QtCore import QPointF, QProcess, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtCore import QPointF, QSize, QProcess, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QIcon, QImage, QImageReader, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-                             QInputDialog, QLabel, QLineEdit, QListWidget, QPlainTextEdit, QProgressBar,
+                             QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
                              QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 USER = getpass.getuser()
@@ -98,6 +98,12 @@ TEXT = {
     "nav_home": ("Übersicht", "Overview"),
     "nav_updates": ("Updates", "Updates"),
     "nav_profile": ("Profilbild", "Profile picture"),
+    "nav_wallpapers": ("Wallpapers", "Wallpapers"),
+    "lead_wallpapers": ("Bild auswählen und als Hintergrund setzen.", "Pick a picture and set it as background."),
+    "wp_add": ("Bild hinzufügen …", "Add picture …"),
+    "wp_set": ("Als Hintergrund setzen", "Set as background"),
+    "wp_done": ("Hintergrund gesetzt.", "Background set."),
+    "wp_none": ("Keine Bilder gefunden.", "No pictures found."),
     "nav_clean": ("Aufräumen", "Clean up"),
     "nav_packages": ("Programme", "Programs"),
     "nav_settings": ("Einstellungen", "Settings"),
@@ -511,7 +517,8 @@ class HomePage(Page):
         tiles = QGridLayout()
         tiles.setSpacing(12)
         items = (("⟳", t("nav_updates"), t("lead_updates"), 1), ("◉", t("nav_profile"), t("pic_hint"), 2),
-                 ("✦", t("nav_clean"), t("lead_clean"), 3), ("▤", t("nav_packages"), t("lead_packages"), 4))
+                 ("▧", t("nav_wallpapers"), t("lead_wallpapers"), 3), ("✦", t("nav_clean"), t("lead_clean"), 4),
+                 ("▤", t("nav_packages"), t("lead_packages"), 5))
         for i, (icon, title, sub, page) in enumerate(items):
             tl = tile(icon, title, sub if len(sub) < 46 else sub[:44] + "…", lambda n=page: app.show_page(n))
             tiles.addWidget(tl, i // 2, i % 2)
@@ -707,6 +714,94 @@ class ProfilePage(Page):
             self.msg.setText(t("pic_removed") if code == 0 else t("failed", c=code))
 
         self.app.runner.run(["rm", "-f", f"{FACE_DIR}/{USER}.face.icon"], root=True, done=done)
+
+
+class WallpapersPage(Page):
+    DIRS = ("/usr/share/backgrounds/lightos", os.path.expanduser("~/Pictures/Wallpapers"))
+
+    def __init__(self, app):
+        super().__init__(app, t("nav_wallpapers"), t("lead_wallpapers"))
+        self.list = QListWidget()
+        self.list.setViewMode(QListWidget.ViewMode.IconMode)
+        self.list.setIconSize(QSize(200, 112))
+        self.list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.list.setMovement(QListWidget.Movement.Static)
+        self.list.setSpacing(10)
+        self.list.itemDoubleClicked.connect(lambda _i: self.apply())
+        self.list.itemSelectionChanged.connect(lambda: self.b_set.setEnabled(bool(self.list.selectedItems())))
+        self.lay.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        self.b_add = button(t("wp_add"), self.add)
+        self.b_set = button(t("wp_set"), self.apply, True)
+        self.b_set.setEnabled(False)
+        row.addWidget(self.b_add)
+        row.addWidget(self.b_set)
+        row.addStretch(1)
+        self.lay.addLayout(row)
+        self.msg = label("", "muted")
+        self.lay.addWidget(self.msg)
+        self.load()
+
+    def on_show(self):
+        self.load()
+
+    def load(self):
+        self.list.clear()
+        for d in self.DIRS:
+            try:
+                names = sorted(os.listdir(d))
+            except OSError:
+                continue
+            for n in names:
+                path = os.path.join(d, n)
+                if not os.path.isfile(path) or not ProfilePage.is_picture(path):
+                    continue
+                rd = QImageReader(path)
+                sz = rd.size()
+                if sz.isValid():
+                    rd.setScaledSize(sz.scaled(400, 224, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
+                img = rd.read()
+                if img.isNull():
+                    continue
+                img = img.copy((img.width() - 400) // 2 if img.width() > 400 else 0,
+                               (img.height() - 224) // 2 if img.height() > 224 else 0, 400, 224)
+                it = QListWidgetItem(QIcon(QPixmap.fromImage(img)), "")
+                it.setData(Qt.ItemDataRole.UserRole, path)
+                it.setToolTip(n)
+                self.list.addItem(it)
+        if self.list.count() == 0:
+            self.msg.setText(t("wp_none"))
+
+    def add(self):
+        path, _ = QFileDialog.getOpenFileName(self, t("wp_add"), os.path.expanduser("~/Pictures"),
+                                              "Images (*.png *.jpg *.jpeg)")
+        if not path:
+            return
+        if not ProfilePage.is_picture(path) or os.path.getsize(path) > 100 * 1024 * 1024:
+            self.msg.setText(t("pic_bad"))
+            return
+        dest = self.DIRS[1]
+        os.makedirs(dest, exist_ok=True)
+        target = os.path.join(dest, os.path.basename(path))
+        if os.path.abspath(path) != os.path.abspath(target):
+            shutil.copyfile(path, target)
+        self.msg.setText("")
+        self.load()
+        for i in range(self.list.count()):
+            if self.list.item(i).data(Qt.ItemDataRole.UserRole) == target:
+                self.list.setCurrentRow(i)
+
+    def apply(self):
+        its = self.list.selectedItems()
+        if not its:
+            return
+        path = its[0].data(Qt.ItemDataRole.UserRole)
+
+        def done(code, out):
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            self.msg.setText(t("wp_done") if code == 0 else (last or t("failed", c=code)))
+
+        self.app.runner.run(["/usr/local/bin/lightos-wallpaper", path], done=done)
 
 
 class CleanPage(Page):
@@ -956,9 +1051,9 @@ class Tools(QWidget):
         sl.addSpacing(20)
 
         self.stack = QStackedWidget()
-        self.pages = [HomePage(self), UpdatesPage(self), ProfilePage(self), CleanPage(self),
+        self.pages = [HomePage(self), UpdatesPage(self), ProfilePage(self), WallpapersPage(self), CleanPage(self),
                       PackagesPage(self), SettingsPage(self)]
-        spec = (("◈", "nav_home"), ("⟳", "nav_updates"), ("◉", "nav_profile"), ("✦", "nav_clean"),
+        spec = (("◈", "nav_home"), ("⟳", "nav_updates"), ("◉", "nav_profile"), ("▧", "nav_wallpapers"), ("✦", "nav_clean"),
                 ("▤", "nav_packages"), ("⚙", "nav_settings"))
         self.navs = []
         for i, ((icon, key), page) in enumerate(zip(spec, self.pages)):
@@ -1013,7 +1108,7 @@ class Tools(QWidget):
         save_settings()
         self.build_ui()
         self.set_update_count(self.update_count)
-        self.show_page(5)
+        self.show_page(len(self.pages) - 1)
 
     def set_option(self, key, value):
         SETTINGS[key] = value
