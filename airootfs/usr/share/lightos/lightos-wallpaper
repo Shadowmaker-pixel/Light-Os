@@ -2,6 +2,7 @@
 # lightos-wallpaper [picture] - set the desktop background; without argument re-apply the saved one
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/lightos/wallpaper"
 if [ -n "${1:-}" ]; then
+    [ -n "${LIGHTOS_NO_LIVE_OFF:-}" ] || /usr/local/bin/lightos-live-wallpaper off 2>/dev/null
     img=$(realpath -- "$1") || exit 1
     [ -f "$img" ] || { echo "File not found"; exit 1; }
     mkdir -p "$(dirname "$conf")"

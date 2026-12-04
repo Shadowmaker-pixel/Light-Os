@@ -175,6 +175,7 @@ install -Dm755 /usr/share/lightos/lightos-set-avatar /mnt/usr/local/bin/lightos-
 # Light Tools app
 install -Dm755 /usr/share/lightos/lightos-tools /mnt/usr/local/bin/lightos-tools
 install -Dm755 /usr/share/lightos/lightos-wallpaper /mnt/usr/local/bin/lightos-wallpaper
+install -Dm755 /usr/share/lightos/lightos-live-wallpaper /mnt/usr/local/bin/lightos-live-wallpaper
 mkdir -p /mnt/usr/share/backgrounds/lightos /mnt/usr/share/backgrounds/lightos-login
 cp /usr/share/lightos/wallpapers/desktop/* /mnt/usr/share/backgrounds/lightos/
 cp /usr/share/lightos/wallpapers/sddm/* /mnt/usr/share/backgrounds/lightos-login/
@@ -334,6 +335,21 @@ if [ "$WM" != none ]; then
     echo "WARNING: shell setup for $WM/$SHELL_ID failed (see log above); continuing without it" >&2
   fi
 fi
+
+# yay + mpvpaper (AUR) for video wallpapers; a failure only warns
+progress 90 "Installing yay and mpvpaper"
+echo "$USERNAME ALL=(ALL) NOPASSWD: ALL" > /mnt/etc/sudoers.d/99-aur-build
+chmod 440 /mnt/etc/sudoers.d/99-aur-build
+arch-chroot /mnt su - "$USERNAME" -c "
+  set -e
+  export BUILDDIR=/var/tmp/aur-build-\$USER
+  mkdir -p \"\$BUILDDIR\" ~/.cache/aur && cd ~/.cache/aur
+  git clone https://aur.archlinux.org/yay-bin.git
+  (cd yay-bin && makepkg -si --noconfirm --needed)
+  yay -S --noconfirm --needed mpvpaper
+" || echo "WARNING: yay/mpvpaper install failed; video wallpapers will not work until installed" >&2
+rm -f /mnt/etc/sudoers.d/99-aur-build
+rm -rf "/mnt/var/tmp/aur-build-$USERNAME"
 
 progress 95 "Enabling services"
 arch-chroot /mnt systemctl enable sddm.service NetworkManager.service systemd-timesyncd.service fstrim.timer

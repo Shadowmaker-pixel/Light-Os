@@ -155,5 +155,6 @@ case "$SHELL_ID" in
     caelestia|dms|noctalia|illogical-impulse|inir|lxde) ;;
     *) autostart "lightos-wallpaper" ;;
 esac
+autostart "lightos-live-wallpaper auto"
 
 echo "shell $WM/$SHELL_ID configured"

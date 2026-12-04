@@ -100,3 +100,6 @@ wireplumber
 # --- Light Tools ---
 python
 python-pyqt6
+mpv
+jq
+ffmpeg

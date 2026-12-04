@@ -5,13 +5,14 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 
 from PyQt6.QtCore import QPointF, QSize, QProcess, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QIcon, QImage, QImageReader, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-                             QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
+                             QInputDialog, QLabel, QMessageBox, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
                              QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 USER = getpass.getuser()
@@ -103,6 +104,13 @@ TEXT = {
     "wp_add": ("Bild hinzufügen …", "Add picture …"),
     "wp_set": ("Anwenden", "Apply"),
     "wp_tab_desktop": ("Hintergründe", "Backgrounds"), "wp_tab_login": ("Login-Hintergründe", "Login backgrounds"),
+    "wp_auto": ("Wallpaper Auto", "Wallpaper Auto"), "wp_static": ("Wallpaper Static", "Wallpaper Static"),
+    "wp_live": ("Video-Wallpaper aktiv", "Video wallpaper active"),
+    "wp_kind": ("Was möchtest du hinzufügen?", "What do you want to add?"),
+    "wp_k_img": ("Bild", "Picture"), "wp_k_vid": ("Video (MP4)", "Video (MP4)"),
+    "wp_k_both": ("Beides zusammen", "Both together"),
+    "wp_pick_img": ("Bild wählen", "Choose picture"), "wp_pick_vid": ("MP4 wählen", "Choose MP4"),
+    "wp_vid_bad": ("Das ist keine MP4-Datei.", "That is not an MP4 file."),
     "wp_default": ("Standard (Wellen)", "Default (waves)"),
     "wp_done": ("Angewendet.", "Applied."),
     "wp_none": ("Keine Bilder gefunden.", "No pictures found."),
@@ -518,9 +526,9 @@ class HomePage(Page):
         self.lay.addSpacing(6)
         tiles = QGridLayout()
         tiles.setSpacing(12)
-        items = (("⟳", t("nav_updates"), t("lead_updates"), 1), ("◉", t("nav_profile"), t("pic_hint"), 2),
-                 ("▧", t("nav_wallpapers"), t("lead_wallpapers"), 3), ("✦", t("nav_clean"), t("lead_clean"), 4),
-                 ("▤", t("nav_packages"), t("lead_packages"), 5))
+        items = (("⟳", t("nav_updates"), t("lead_updates"), 1), ("▤", t("nav_packages"), t("lead_packages"), 2),
+                 ("✦", t("nav_clean"), t("lead_clean"), 3), ("▧", t("nav_wallpapers"), t("lead_wallpapers"), 4),
+                 ("◉", t("nav_profile"), t("pic_hint"), 5))
         for i, (icon, title, sub, page) in enumerate(items):
             tl = tile(icon, title, sub if len(sub) < 46 else sub[:44] + "…", lambda n=page: app.show_page(n))
             tiles.addWidget(tl, i // 2, i % 2)
@@ -722,6 +730,9 @@ class WallpapersPage(Page):
     DESKTOP_DIRS = ("/usr/share/backgrounds/lightos", os.path.expanduser("~/Pictures/Wallpapers"))
     LOGIN_DIR = "/usr/share/backgrounds/lightos-login"
     LOGIN_CONF = "/usr/share/sddm/themes/lightos/theme.conf.user"
+    LIVE_DIR = os.path.expanduser("~/.local/share/lightos/live")
+    LIVE_CONF = os.path.expanduser("~/.config/lightos/live-wallpaper.conf")
+    LIVE_BIN = "/usr/local/bin/lightos-live-wallpaper"
 
     def __init__(self, app):
         super().__init__(app, t("nav_wallpapers"), t("lead_wallpapers"))
@@ -755,9 +766,13 @@ class WallpapersPage(Page):
         self.b_set = button(t("wp_set"), self.apply, True)
         self.b_def = button(t("wp_default"), self.reset_login)
         self.b_set.setEnabled(False)
+        self.b_auto = button(t("wp_auto"), lambda: self.live_cmd("auto"))
+        self.b_static = button(t("wp_static"), lambda: self.live_cmd("static"))
         row.addWidget(self.b_add)
         row.addWidget(self.b_set)
         row.addWidget(self.b_def)
+        row.addWidget(self.b_auto)
+        row.addWidget(self.b_static)
         row.addStretch(1)
         self.lay.addLayout(row)
         self.msg = label("", "muted")
@@ -772,12 +787,58 @@ class WallpapersPage(Page):
         self.b_def.setVisible(n == 1)
         self.msg.setText("")
         self.load()
+        self.update_live_buttons()
+
+    def live_active(self):
+        return os.path.exists(self.LIVE_CONF)
+
+    def update_live_buttons(self):
+        show = self.mode == 0 and self.live_active()
+        self.b_auto.setVisible(show)
+        self.b_static.setVisible(show)
+
+    def live_cmd(self, cmd):
+        def done(code, out):
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            self.msg.setText(t("wp_done") if code == 0 else (last or t("failed", c=code)))
+
+        self.app.runner.run([self.LIVE_BIN, cmd], done=done)
 
     def on_show(self):
         self.load()
+        self.update_live_buttons()
+
+    def add_item(self, thumb, text, data, tip):
+        rd = QImageReader(thumb)
+        sz = rd.size()
+        if sz.isValid():
+            rd.setScaledSize(sz.scaled(400, 224, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
+        img = rd.read()
+        if img.isNull():
+            return
+        img = img.copy(max(0, (img.width() - 400) // 2), max(0, (img.height() - 224) // 2), 400, 224)
+        it = QListWidgetItem(QIcon(QPixmap.fromImage(img)), text)
+        it.setData(Qt.ItemDataRole.UserRole, data)
+        it.setToolTip(tip)
+        self.list.addItem(it)
+
+    @staticmethod
+    def pretty(name):
+        return os.path.splitext(name)[0].replace("-", " ").replace("_", " ").title()
 
     def load(self):
         self.list.clear()
+        if self.mode == 0:
+            try:
+                lives = sorted(os.listdir(self.LIVE_DIR))
+            except OSError:
+                lives = []
+            for n in lives:
+                d = os.path.join(self.LIVE_DIR, n)
+                imgs = [f for f in os.listdir(d) if f.startswith("image.")] if os.path.isdir(d) else []
+                if imgs and os.path.exists(os.path.join(d, "video.mp4")):
+                    self.add_item(os.path.join(d, imgs[0]), "▶ " + self.pretty(n),
+                                  ("live", os.path.join(d, "video.mp4"), os.path.join(d, imgs[0])), n)
         for d in self.dirs():
             try:
                 names = sorted(os.listdir(d))
@@ -787,18 +848,256 @@ class WallpapersPage(Page):
                 path = os.path.join(d, n)
                 if not os.path.isfile(path) or not ProfilePage.is_picture(path):
                     continue
-                rd = QImageReader(path)
-                sz = rd.size()
-                if sz.isValid():
-                    rd.setScaledSize(sz.scaled(400, 224, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
-                img = rd.read()
-                if img.isNull():
+                self.add_item(path, self.pretty(n), path, n)
+        if self.list.count() == 0:
+            self.msg.setText(t("wp_none"))
+
+    def select(self, path):
+        for i in range(self.list.count()):
+            if self.list.item(i).data(Qt.ItemDataRole.UserRole) == path:
+                self.list.setCurrentRow(i)
+
+    @staticmethod
+    def is_mp4(path):
+        try:
+            with open(path, "rb") as f:
+                return f.read(12)[4:8] == b"ftyp"
+        except OSError:
+            return False
+
+    def pick_image(self):
+        path, _ = QFileDialog.getOpenFileName(self, t("wp_pick_img"), os.path.expanduser("~/Pictures"),
+                                              "Images (*.png *.jpg *.jpeg)")
+        if path and (not ProfilePage.is_picture(path) or os.path.getsize(path) > 100 * 1024 * 1024):
+            self.msg.setText(t("pic_bad"))
+            return ""
+        return path
+
+    def pick_video(self):
+        path, _ = QFileDialog.getOpenFileName(self, t("wp_pick_vid"), os.path.expanduser("~/Videos"),
+                                              "Video (*.mp4)")
+        if path and not self.is_mp4(path):
+            self.msg.setText(t("wp_vid_bad"))
+            return ""
+        return path
+
+    def add(self):
+        if self.mode == 1:
+            path = self.pick_image()
+            if not path:
+                return
+            target = os.path.join(self.LOGIN_DIR, os.path.basename(path))
+
+            def done(code, _out):
+                self.load()
+                self.select(target)
+                self.msg.setText("" if code == 0 else t("failed", c=code))
+
+            self.app.runner.run(["install", "-Dm644", path, target], root=True, done=done)
+            return
+        box = QMessageBox(self)
+        box.setWindowTitle(t("wp_add"))
+        box.setText(t("wp_kind"))
+        b_img = box.addButton(t("wp_k_img"), QMessageBox.ButtonRole.AcceptRole)
+        b_vid = box.addButton(t("wp_k_vid"), QMessageBox.ButtonRole.AcceptRole)
+        b_both = box.addButton(t("wp_k_both"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        self.msg.setText("")
+        if clicked is b_img:
+            path = self.pick_image()
+            if path:
+                dest = self.DESKTOP_DIRS[1]
+                os.makedirs(dest, exist_ok=True)
+                target = os.path.join(dest, os.path.basename(path))
+                if os.path.abspath(path) != os.path.abspath(target):
+                    shutil.copyfile(path, target)
+                self.load()
+                self.select(target)
+        elif clicked is b_vid or clicked is b_both:
+            video = self.pick_video()
+            if not video:
+                return
+            image = self.pick_image() if clicked is b_both else ""
+            if clicked is b_both and not image:
+                return
+            self.add_live(video, image)
+
+    def add_live(self, video, image):
+        name = re.sub(r"[^A-Za-z0-9_-]+", "-", os.path.splitext(os.path.basename(video))[0]).strip("-") or "video"
+        d = os.path.join(self.LIVE_DIR, name)
+        os.makedirs(d, exist_ok=True)
+        shutil.copyfile(video, os.path.join(d, "video.mp4"))
+        if image:
+            ext = ".png" if open(image, "rb").read(4) == b"\x89PNG" else ".jpg"
+            shutil.copyfile(image, os.path.join(d, "image" + ext))
+        else:
+            r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(d, "video.mp4"),
+                                "-frames:v", "1", os.path.join(d, "image.png")], capture_output=True)
+            if r.returncode != 0:
+                shutil.rmtree(d, ignore_errors=True)
+                self.msg.setText(t("failed", c=r.returncode))
+                return
+        self.load()
+        for i in range(self.list.count()):
+            if self.list.item(i).toolTip() == name:
+                self.list.setCurrentRow(i)
+
+    def apply(self):
+        if self.chosen is None:
+            return
+        tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+        tmp.close()
+        self.chosen.save(tmp.name, "PNG")
+        shutil.copyfile(tmp.name, os.path.expanduser("~/.face.icon"))
+        dest = f"{FACE_DIR}/{USER}.face.icon"
+
+        def done(code, _out):
+            os.unlink(tmp.name)
+            self.b_apply.setEnabled(False)
+            self.msg.setText(t("pic_done") if code == 0 else t("failed", c=code))
+
+        if not self.app.runner.run(["install", "-Dm644", tmp.name, dest], root=True, done=done):
+            os.unlink(tmp.name)
+
+    def reset(self):
+        try:
+            os.remove(os.path.expanduser("~/.face.icon"))
+        except OSError:
+            pass
+
+        def done(code, _out):
+            self.chosen = None
+            self.preview.set_pixmap(None)
+            self.msg.setText(t("pic_removed") if code == 0 else t("failed", c=code))
+
+        self.app.runner.run(["rm", "-f", f"{FACE_DIR}/{USER}.face.icon"], root=True, done=done)
+
+
+class WallpapersPage(Page):
+    DESKTOP_DIRS = ("/usr/share/backgrounds/lightos", os.path.expanduser("~/Pictures/Wallpapers"))
+    LOGIN_DIR = "/usr/share/backgrounds/lightos-login"
+    LOGIN_CONF = "/usr/share/sddm/themes/lightos/theme.conf.user"
+    LIVE_DIR = os.path.expanduser("~/.local/share/lightos/live")
+    LIVE_CONF = os.path.expanduser("~/.config/lightos/live-wallpaper.conf")
+    LIVE_BIN = "/usr/local/bin/lightos-live-wallpaper"
+
+    def __init__(self, app):
+        super().__init__(app, t("nav_wallpapers"), t("lead_wallpapers"))
+        self.mode = 0
+        seg = QHBoxLayout()
+        grp = QButtonGroup(self)
+        self.tabs = []
+        for i, key in enumerate(("wp_tab_desktop", "wp_tab_login")):
+            b = QPushButton(t(key))
+            b.setObjectName("seg")
+            b.setCheckable(True)
+            b.setChecked(i == 0)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, n=i: self.set_mode(n))
+            grp.addButton(b)
+            seg.addWidget(b)
+            self.tabs.append(b)
+        seg.addStretch(1)
+        self.lay.addLayout(seg)
+        self.list = QListWidget()
+        self.list.setViewMode(QListWidget.ViewMode.IconMode)
+        self.list.setIconSize(QSize(200, 112))
+        self.list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.list.setMovement(QListWidget.Movement.Static)
+        self.list.setSpacing(10)
+        self.list.itemDoubleClicked.connect(lambda _i: self.apply())
+        self.list.itemSelectionChanged.connect(lambda: self.b_set.setEnabled(bool(self.list.selectedItems())))
+        self.lay.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        self.b_add = button(t("wp_add"), self.add)
+        self.b_set = button(t("wp_set"), self.apply, True)
+        self.b_def = button(t("wp_default"), self.reset_login)
+        self.b_set.setEnabled(False)
+        self.b_auto = button(t("wp_auto"), lambda: self.live_cmd("auto"))
+        self.b_static = button(t("wp_static"), lambda: self.live_cmd("static"))
+        row.addWidget(self.b_add)
+        row.addWidget(self.b_set)
+        row.addWidget(self.b_def)
+        row.addWidget(self.b_auto)
+        row.addWidget(self.b_static)
+        row.addStretch(1)
+        self.lay.addLayout(row)
+        self.msg = label("", "muted")
+        self.lay.addWidget(self.msg)
+        self.set_mode(0)
+
+    def dirs(self):
+        return self.DESKTOP_DIRS if self.mode == 0 else (self.LOGIN_DIR,)
+
+    def set_mode(self, n):
+        self.mode = n
+        self.b_def.setVisible(n == 1)
+        self.msg.setText("")
+        self.load()
+        self.update_live_buttons()
+
+    def live_active(self):
+        return os.path.exists(self.LIVE_CONF)
+
+    def update_live_buttons(self):
+        show = self.mode == 0 and self.live_active()
+        self.b_auto.setVisible(show)
+        self.b_static.setVisible(show)
+
+    def live_cmd(self, cmd):
+        def done(code, out):
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            self.msg.setText(t("wp_done") if code == 0 else (last or t("failed", c=code)))
+
+        self.app.runner.run([self.LIVE_BIN, cmd], done=done)
+
+    def on_show(self):
+        self.load()
+        self.update_live_buttons()
+
+    def add_item(self, thumb, text, data, tip):
+        rd = QImageReader(thumb)
+        sz = rd.size()
+        if sz.isValid():
+            rd.setScaledSize(sz.scaled(400, 224, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
+        img = rd.read()
+        if img.isNull():
+            return
+        img = img.copy(max(0, (img.width() - 400) // 2), max(0, (img.height() - 224) // 2), 400, 224)
+        it = QListWidgetItem(QIcon(QPixmap.fromImage(img)), text)
+        it.setData(Qt.ItemDataRole.UserRole, data)
+        it.setToolTip(tip)
+        self.list.addItem(it)
+
+    @staticmethod
+    def pretty(name):
+        return os.path.splitext(name)[0].replace("-", " ").replace("_", " ").title()
+
+    def load(self):
+        self.list.clear()
+        if self.mode == 0:
+            try:
+                lives = sorted(os.listdir(self.LIVE_DIR))
+            except OSError:
+                lives = []
+            for n in lives:
+                d = os.path.join(self.LIVE_DIR, n)
+                imgs = [f for f in os.listdir(d) if f.startswith("image.")] if os.path.isdir(d) else []
+                if imgs and os.path.exists(os.path.join(d, "video.mp4")):
+                    self.add_item(os.path.join(d, imgs[0]), "▶ " + self.pretty(n),
+                                  ("live", os.path.join(d, "video.mp4"), os.path.join(d, imgs[0])), n)
+        for d in self.dirs():
+            try:
+                names = sorted(os.listdir(d))
+            except OSError:
+                continue
+            for n in names:
+                path = os.path.join(d, n)
+                if not os.path.isfile(path) or not ProfilePage.is_picture(path):
                     continue
-                img = img.copy(max(0, (img.width() - 400) // 2), max(0, (img.height() - 224) // 2), 400, 224)
-                it = QListWidgetItem(QIcon(QPixmap.fromImage(img)), "")
-                it.setData(Qt.ItemDataRole.UserRole, path)
-                it.setToolTip(n)
-                self.list.addItem(it)
+                self.add_item(path, self.pretty(n), path, n)
         if self.list.count() == 0:
             self.msg.setText(t("wp_none"))
 
@@ -845,7 +1144,12 @@ class WallpapersPage(Page):
             self.msg.setText(t("wp_done") if code == 0 else (last or t("failed", c=code)))
 
         if self.mode == 0:
-            self.app.runner.run(["/usr/local/bin/lightos-wallpaper", path], done=done)
+            if isinstance(path, tuple):
+                self.app.runner.run([self.LIVE_BIN, "set", path[1], path[2]],
+                                    done=lambda c, o: (done(c, o), self.update_live_buttons()))
+            else:
+                self.app.runner.run(["/usr/local/bin/lightos-wallpaper", path],
+                                    done=lambda c, o: (done(c, o), self.update_live_buttons()))
             return
         tmp = tempfile.NamedTemporaryFile("w", suffix=".conf", delete=False)
         tmp.write(f"[General]\nbackground={path}\n")
@@ -1112,10 +1416,10 @@ class Tools(QWidget):
         sl.addSpacing(20)
 
         self.stack = QStackedWidget()
-        self.pages = [HomePage(self), UpdatesPage(self), ProfilePage(self), WallpapersPage(self), CleanPage(self),
-                      PackagesPage(self), SettingsPage(self)]
-        spec = (("◈", "nav_home"), ("⟳", "nav_updates"), ("◉", "nav_profile"), ("▧", "nav_wallpapers"), ("✦", "nav_clean"),
-                ("▤", "nav_packages"), ("⚙", "nav_settings"))
+        self.pages = [HomePage(self), UpdatesPage(self), PackagesPage(self), CleanPage(self), WallpapersPage(self), ProfilePage(self),
+                      SettingsPage(self)]
+        spec = (("◈", "nav_home"), ("⟳", "nav_updates"), ("▤", "nav_packages"), ("✦", "nav_clean"), ("▧", "nav_wallpapers"),
+                ("◉", "nav_profile"), ("⚙", "nav_settings"))
         self.navs = []
         for i, ((icon, key), page) in enumerate(zip(spec, self.pages)):
             b = NavButton(icon, t(key))

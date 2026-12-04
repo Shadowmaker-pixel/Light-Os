@@ -39,4 +39,4 @@ def render(top, bot, col):
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
 for name, (top, bot, col) in THEMES.items():
-    render(top, bot, col).save(os.path.join(out, f"waves-{name}.jpg"), quality=90, optimize=True)
+    render(top, bot, col).save(os.path.join(out, f"{name}-tide.jpg"), quality=90, optimize=True)
