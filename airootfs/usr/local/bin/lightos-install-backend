@@ -339,12 +339,13 @@ mkdir -p /mnt/usr/share/plymouth/themes /mnt/etc/plymouth /mnt/etc/systemd/syste
 cp -r /usr/share/lightos/plymouth/lightos /mnt/usr/share/plymouth/themes/lightos
 install -Dm755 /usr/share/lightos/lightos-splash-wait /mnt/usr/local/bin/lightos-splash-wait
 printf '[Daemon]\nTheme=lightos\nShowDelay=0\n' > /mnt/etc/plymouth/plymouthd.conf
-# play the animation for at least ~6 s, then keep the last frame on screen until the login screen is drawn
+# play the animation for at least ~6 s, then hand the screen to SDDM.
+# NOT "--retain-splash": with it plymouth keeps the display and the X server of the login screen hangs (black screen)
 cat > /mnt/etc/systemd/system/plymouth-quit.service.d/10-lightos.conf <<'PLYDROP'
 [Service]
 ExecStartPre=/usr/local/bin/lightos-splash-wait
 ExecStart=
-ExecStart=-/usr/bin/plymouth quit --retain-splash
+ExecStart=-/usr/bin/plymouth quit
 PLYDROP
 # plymouth hook goes right after udev (busybox initramfs) or systemd (systemd initramfs, the Arch default now);
 # without it the splash only starts after the root switch, late and with a flicker
