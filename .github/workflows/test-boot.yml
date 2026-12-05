@@ -48,6 +48,9 @@ jobs:
             U=$(blkid -s UUID -o value "${LOOP}p$n") && sed -i "s#^${LOOP}p$n#UUID=$U#" /mnt/etc/fstab
           done
           cat /mnt/etc/fstab
+          # keep the journal on disk (flushed every second) so the boot can be read afterwards
+          mkdir -p /mnt/var/log/journal /mnt/etc/systemd/journald.conf.d
+          printf '[Journal]\nStorage=persistent\nSyncIntervalSec=1s\n' > /mnt/etc/systemd/journald.conf.d/test.conf
           # send the whole boot log to the serial port so it can be read below
           if [ "${{ github.event.inputs.serial }}" = true ]; then sed -i '/^\s*linux\s/s#$# console=ttyS0,115200 console=tty0 ignore_loglevel systemd.log_target=kmsg systemd.log_level=info#' /mnt/boot/grub/grub.cfg; fi
           grep -c "console=ttyS0" /mnt/boot/grub/grub.cfg || true
@@ -56,6 +59,20 @@ jobs:
 
       - name: Boot and record
         run: python tools/boot-capture.py disk.img boot-frames "${{ github.event.inputs.seconds }}"
+
+      - name: Journal of the boot
+        run: |
+          LOOP=$(losetup -fP --show disk.img)
+          mkdir -p /mnt/j && mount -o ro "${LOOP}p2" /mnt/j 2>&1 || true
+          ls /mnt/j/var/log/journal 2>&1 | head -3
+          J=/mnt/j/var/log/journal
+          echo "--- units"
+          journalctl -D $J -o short-monotonic --no-pager -u sddm -u display-manager -u plymouth-quit -u plymouth-quit-wait -u plymouth-start 2>&1 | cut -c1-220 | head -80
+          echo "--- failures and crashes"
+          journalctl -D $J -o short-monotonic --no-pager -p warning 2>&1 | cut -c1-220 | head -60
+          echo "--- sddm greeter / X"
+          journalctl -D $J -o short-monotonic --no-pager 2>&1 | grep -iE "sddm|xorg|greeter|qml|qt\.|EGL|GL |segfault|core dump" | cut -c1-220 | head -60
+          umount /mnt/j; losetup -d "$LOOP"
 
       - name: Boot log (serial console)
         run: |
