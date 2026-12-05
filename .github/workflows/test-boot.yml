@@ -37,11 +37,37 @@ jobs:
           echo "loop device: $LOOP"
           echo "{\"disk\":\"$LOOP\",\"fs\":\"btrfs\",\"zram\":true,\"hostname\":\"lightos\",\"timezone\":\"UTC\",\"locale\":\"en_US.UTF-8\",\"keymap\":\"us\",\"xkb\":\"us\",\"fullname\":\"Test\",\"username\":\"tester\",\"password\":\"testpass\",\"wm\":\"openbox\",\"de\":\"none\",\"shell\":\"tint2-rofi\"}" \
             | lightos-install-backend
+          # keep the journal so the boot can be read afterwards
+          mkdir -p /mnt/var/log/journal 2>/dev/null || { mount "${LOOP}p2" /mnt && mkdir -p /mnt/var/log/journal; }
           umount -R /mnt || true
           losetup -d "$LOOP"
 
       - name: Boot and record
         run: python tools/boot-capture.py disk.img boot-frames "${{ github.event.inputs.seconds }}"
+
+      - name: Journal of the boot (plymouth, sddm, X)
+        run: |
+          LOOP=$(losetup -fP --show disk.img)
+          mkdir -p /mnt/j && mount -o ro,norecovery "${LOOP}p2" /mnt/j 2>/dev/null || mount -o ro "${LOOP}p2" /mnt/j
+          ls /mnt/j/var/log/journal || true
+          journalctl -D /mnt/j/var/log/journal -o short-monotonic --no-pager 2>&1 \
+            | grep -iE "plymouth|sddm|xorg|greeter|display-manager|Reached target|Started|Failed|lightos" | cut -c1-200 | head -150
+          umount /mnt/j; losetup -d "$LOOP"
+
+      - name: Per-second look at the screen (brightness, yellow logo pixels, colour)
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          import glob
+          for f in sorted(glob.glob("boot-frames/frame_*.png")):
+              im = Image.open(f).convert("RGB").resize((160, 90))
+              px = list(im.getdata())
+              n = len(px)
+              mean = [sum(p[i] for p in px) / n for i in range(3)]
+              yellow = sum(1 for r, g, b in px if r > 180 and g > 150 and b < 120) / n
+              bright = sum(1 for r, g, b in px if (r + g + b) / 3 > 120) / n
+              print(f.split("_")[-1][:4], "mean rgb %3d %3d %3d" % tuple(mean), "yellow %.3f" % yellow, "bright %.3f" % bright)
+          PY
 
       - name: Summary (black frames after the first picture)
         run: |
