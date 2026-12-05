@@ -13,6 +13,10 @@ on:
         description: "extra kernel parameters for the test, e.g. plymouth.enable=0"
         required: false
         default: ""
+      variant:
+        description: "experiment on the plymouth hand-over: none | noretain | deactivate | both"
+        required: false
+        default: "none"
       serial:
         description: "true = write the boot log to the serial port (screen stays black in this mode)"
         required: false
@@ -62,6 +66,14 @@ jobs:
           # send the whole boot log to the serial port so it can be read below
           if [ "${{ github.event.inputs.serial }}" = true ]; then sed -i '/^\s*linux\s/s#$# console=ttyS0,115200 console=tty0 ignore_loglevel systemd.log_target=kmsg systemd.log_level=info#' /mnt/boot/grub/grub.cfg; fi
           grep -c "console=ttyS0" /mnt/boot/grub/grub.cfg || true
+          D=/mnt/etc/systemd/system/plymouth-quit.service.d/10-lightos.conf
+          case "${{ github.event.inputs.variant }}" in
+            noretain|both) sed -i 's/ --retain-splash//' $D ;;
+          esac
+          case "${{ github.event.inputs.variant }}" in
+            deactivate|both) sed -i 's#^ExecStartPre=.*#&\nExecStartPre=-/usr/bin/plymouth deactivate#' $D ;;
+          esac
+          cat $D
           if [ -n "${{ github.event.inputs.extra_cmdline }}" ]; then
             sed -i '/^\s*linux\s/s#$# ${{ github.event.inputs.extra_cmdline }}#' /mnt/boot/grub/grub.cfg
           fi
