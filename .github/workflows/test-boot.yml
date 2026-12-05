@@ -78,6 +78,12 @@ jobs:
           journalctl -D $J -o short-monotonic --no-pager 2>&1 | grep -iE "sddm|xorg|greeter|qml|qt\.|EGL|GL |segfault|core dump" | cut -c1-220 | head -60
           echo "--- Xorg log (errors and warnings)"
           grep -E "\(EE\)|\(WW\)|Fatal|failed" /mnt/j/var/log/Xorg.0.log 2>&1 | head -40
+          echo "--- Xorg log tail"
+          tail -40 /mnt/j/var/log/Xorg.0.log 2>&1 | cut -c1-200
+          echo "--- last journal lines"
+          journalctl -D $J -o short-monotonic --no-pager 2>&1 | tail -25 | cut -c1-220
+          journalctl -D $J --list-boots --no-pager 2>&1 | tail -3
+          echo "--- /var/log"; ls -la /mnt/j/var/log | head -20
           echo "--- coredumps"
           ls /mnt/j/var/lib/systemd/coredump 2>&1 | head
           umount /mnt/j; losetup -d "$LOOP"
