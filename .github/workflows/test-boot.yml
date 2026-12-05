@@ -43,6 +43,11 @@ jobs:
             | lightos-install-backend
           # keep the journal so the boot can be read afterwards
           mount "${LOOP}p2" /mnt && mount "${LOOP}p1" /mnt/boot 2>/dev/null || true
+          # inside this container genfstab cannot see /dev/disk/by-uuid and writes the loop device name; use UUIDs
+          for n in 1 2; do
+            U=$(blkid -s UUID -o value "${LOOP}p$n") && sed -i "s#^${LOOP}p$n#UUID=$U#" /mnt/etc/fstab
+          done
+          cat /mnt/etc/fstab
           # send the whole boot log to the serial port so it can be read below
           if [ "${{ github.event.inputs.serial }}" = true ]; then sed -i '/^\s*linux\s/s#$# console=ttyS0,115200 console=tty0 ignore_loglevel systemd.log_target=kmsg systemd.log_level=info#' /mnt/boot/grub/grub.cfg; fi
           grep -c "console=ttyS0" /mnt/boot/grub/grub.cfg || true
