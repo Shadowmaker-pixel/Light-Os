@@ -51,6 +51,10 @@ jobs:
           # keep the journal on disk (flushed every second) so the boot can be read afterwards
           mkdir -p /mnt/var/log/journal /mnt/etc/systemd/journald.conf.d
           printf '[Journal]\nStorage=persistent\nSyncIntervalSec=1s\n' > /mnt/etc/systemd/journald.conf.d/test.conf
+          # flush the guest disk cache every second, so the log survives when QEMU is stopped
+          printf '[Unit]\nDescription=test sync\n[Service]\nExecStart=/bin/sh -c "while true; do sync; sleep 1; done"\n[Install]\nWantedBy=sysinit.target\n' > /mnt/etc/systemd/system/testsync.service
+          mkdir -p /mnt/etc/systemd/system/sysinit.target.wants
+          ln -sf /etc/systemd/system/testsync.service /mnt/etc/systemd/system/sysinit.target.wants/testsync.service
           # send the whole boot log to the serial port so it can be read below
           if [ "${{ github.event.inputs.serial }}" = true ]; then sed -i '/^\s*linux\s/s#$# console=ttyS0,115200 console=tty0 ignore_loglevel systemd.log_target=kmsg systemd.log_level=info#' /mnt/boot/grub/grub.cfg; fi
           grep -c "console=ttyS0" /mnt/boot/grub/grub.cfg || true
@@ -72,6 +76,10 @@ jobs:
           journalctl -D $J -o short-monotonic --no-pager -p warning 2>&1 | cut -c1-220 | head -60
           echo "--- sddm greeter / X"
           journalctl -D $J -o short-monotonic --no-pager 2>&1 | grep -iE "sddm|xorg|greeter|qml|qt\.|EGL|GL |segfault|core dump" | cut -c1-220 | head -60
+          echo "--- Xorg log (errors and warnings)"
+          grep -E "\(EE\)|\(WW\)|Fatal|failed" /mnt/j/var/log/Xorg.0.log 2>&1 | head -40
+          echo "--- coredumps"
+          ls /mnt/j/var/lib/systemd/coredump 2>&1 | head
           umount /mnt/j; losetup -d "$LOOP"
 
       - name: Boot log (serial console)
