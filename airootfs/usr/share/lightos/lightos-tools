@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 
-from PyQt6.QtCore import QPointF, QSize, QProcess, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QSize, QProcess, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QIcon, QImage, QImageReader, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
                              QInputDialog, QLabel, QMessageBox, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
@@ -185,14 +185,15 @@ def set_xdg_enabled(fid, on):
             with open(user, "w") as f:
                 f.write(f"[Desktop Entry]\nType=Application\nName={sd.get('name', fid[:-8])}\nHidden=true\n")
         return
-    d = own or {}
-    lines = ["[Desktop Entry]", "Type=Application"]
-    for k, v in d.items():
-        if k not in ("type", "hidden", "x-gnome-autostart-enabled"):
-            lines.append(f"{k[:1].upper() + k[1:] if k.islower() and '-' not in k else k}={v}")
+    try:
+        with open(user, encoding="utf-8") as f:
+            lines = [ln.rstrip("\n") for ln in f
+                     if not re.match(r"\s*(Hidden|X-GNOME-Autostart-enabled)\s*=", ln, re.I)]
+    except OSError:
+        lines = ["[Desktop Entry]", "Type=Application", f"Name={fid[:-8]}"]
     if not on:
         lines.append("Hidden=true")
-    with open(user, "w") as f:
+    with open(user, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
 
@@ -1070,195 +1071,6 @@ class WallpapersPage(Page):
         for i in range(self.list.count()):
             if self.list.item(i).toolTip() == name:
                 self.list.setCurrentRow(i)
-
-    def apply(self):
-        if self.chosen is None:
-            return
-        tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
-        tmp.close()
-        self.chosen.save(tmp.name, "PNG")
-        shutil.copyfile(tmp.name, os.path.expanduser("~/.face.icon"))
-        dest = f"{FACE_DIR}/{USER}.face.icon"
-
-        def done(code, _out):
-            os.unlink(tmp.name)
-            self.b_apply.setEnabled(False)
-            self.msg.setText(t("pic_done") if code == 0 else t("failed", c=code))
-
-        if not self.app.runner.run(["install", "-Dm644", tmp.name, dest], root=True, done=done):
-            os.unlink(tmp.name)
-
-    def reset(self):
-        try:
-            os.remove(os.path.expanduser("~/.face.icon"))
-        except OSError:
-            pass
-
-        def done(code, _out):
-            self.chosen = None
-            self.preview.set_pixmap(None)
-            self.msg.setText(t("pic_removed") if code == 0 else t("failed", c=code))
-
-        self.app.runner.run(["rm", "-f", f"{FACE_DIR}/{USER}.face.icon"], root=True, done=done)
-
-
-class WallpapersPage(Page):
-    DESKTOP_DIRS = ("/usr/share/backgrounds/lightos", os.path.expanduser("~/Pictures/Wallpapers"))
-    LOGIN_DIR = "/usr/share/backgrounds/lightos-login"
-    LOGIN_CONF = "/usr/share/sddm/themes/lightos/theme.conf.user"
-    LIVE_DIR = os.path.expanduser("~/.local/share/lightos/live")
-    LIVE_CONF = os.path.expanduser("~/.config/lightos/live-wallpaper.conf")
-    LIVE_BIN = "/usr/local/bin/lightos-live-wallpaper"
-
-    def __init__(self, app):
-        super().__init__(app, t("nav_wallpapers"), t("lead_wallpapers"))
-        self.mode = 0
-        seg = QHBoxLayout()
-        grp = QButtonGroup(self)
-        self.tabs = []
-        for i, key in enumerate(("wp_tab_desktop", "wp_tab_login")):
-            b = QPushButton(t(key))
-            b.setObjectName("seg")
-            b.setCheckable(True)
-            b.setChecked(i == 0)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.clicked.connect(lambda _=False, n=i: self.set_mode(n))
-            grp.addButton(b)
-            seg.addWidget(b)
-            self.tabs.append(b)
-        seg.addStretch(1)
-        self.lay.addLayout(seg)
-        self.list = QListWidget()
-        self.list.setViewMode(QListWidget.ViewMode.IconMode)
-        self.list.setIconSize(QSize(200, 112))
-        self.list.setResizeMode(QListWidget.ResizeMode.Adjust)
-        self.list.setMovement(QListWidget.Movement.Static)
-        self.list.setSpacing(10)
-        self.list.itemDoubleClicked.connect(lambda _i: self.apply())
-        self.list.itemSelectionChanged.connect(lambda: self.b_set.setEnabled(bool(self.list.selectedItems())))
-        self.lay.addWidget(self.list, 1)
-        row = QHBoxLayout()
-        self.b_add = button(t("wp_add"), self.add)
-        self.b_set = button(t("wp_set"), self.apply, True)
-        self.b_def = button(t("wp_default"), self.reset_login)
-        self.b_set.setEnabled(False)
-        self.b_auto = button(t("wp_auto"), lambda: self.live_cmd("auto"))
-        self.b_static = button(t("wp_static"), lambda: self.live_cmd("static"))
-        row.addWidget(self.b_add)
-        row.addWidget(self.b_set)
-        row.addWidget(self.b_def)
-        row.addWidget(self.b_auto)
-        row.addWidget(self.b_static)
-        row.addStretch(1)
-        self.lay.addLayout(row)
-        self.msg = label("", "muted")
-        self.lay.addWidget(self.msg)
-        self.set_mode(0)
-
-    def dirs(self):
-        return self.DESKTOP_DIRS if self.mode == 0 else (self.LOGIN_DIR,)
-
-    def set_mode(self, n):
-        self.mode = n
-        self.b_def.setVisible(n == 1)
-        self.msg.setText("")
-        self.load()
-        self.update_live_buttons()
-
-    def live_active(self):
-        return os.path.exists(self.LIVE_CONF)
-
-    def update_live_buttons(self):
-        show = self.mode == 0 and self.live_active()
-        self.b_auto.setVisible(show)
-        self.b_static.setVisible(show)
-
-    def live_cmd(self, cmd):
-        def done(code, out):
-            last = out.strip().splitlines()[-1] if out.strip() else ""
-            self.msg.setText(t("wp_done") if code == 0 else (last or t("failed", c=code)))
-
-        self.app.runner.run([self.LIVE_BIN, cmd], done=done)
-
-    def on_show(self):
-        self.load()
-        self.update_live_buttons()
-
-    def add_item(self, thumb, text, data, tip):
-        rd = QImageReader(thumb)
-        sz = rd.size()
-        if sz.isValid():
-            rd.setScaledSize(sz.scaled(400, 224, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
-        img = rd.read()
-        if img.isNull():
-            return
-        img = img.copy(max(0, (img.width() - 400) // 2), max(0, (img.height() - 224) // 2), 400, 224)
-        it = QListWidgetItem(QIcon(QPixmap.fromImage(img)), text)
-        it.setData(Qt.ItemDataRole.UserRole, data)
-        it.setToolTip(tip)
-        self.list.addItem(it)
-
-    @staticmethod
-    def pretty(name):
-        return os.path.splitext(name)[0].replace("-", " ").replace("_", " ").title()
-
-    def load(self):
-        self.list.clear()
-        if self.mode == 0:
-            try:
-                lives = sorted(os.listdir(self.LIVE_DIR))
-            except OSError:
-                lives = []
-            for n in lives:
-                d = os.path.join(self.LIVE_DIR, n)
-                imgs = [f for f in os.listdir(d) if f.startswith("image.")] if os.path.isdir(d) else []
-                if imgs and os.path.exists(os.path.join(d, "video.mp4")):
-                    self.add_item(os.path.join(d, imgs[0]), "▶ " + self.pretty(n),
-                                  ("live", os.path.join(d, "video.mp4"), os.path.join(d, imgs[0])), n)
-        for d in self.dirs():
-            try:
-                names = sorted(os.listdir(d))
-            except OSError:
-                continue
-            for n in names:
-                path = os.path.join(d, n)
-                if not os.path.isfile(path) or not ProfilePage.is_picture(path):
-                    continue
-                self.add_item(path, self.pretty(n), path, n)
-        if self.list.count() == 0:
-            self.msg.setText(t("wp_none"))
-
-    def select(self, path):
-        for i in range(self.list.count()):
-            if self.list.item(i).data(Qt.ItemDataRole.UserRole) == path:
-                self.list.setCurrentRow(i)
-
-    def add(self):
-        path, _ = QFileDialog.getOpenFileName(self, t("wp_add"), os.path.expanduser("~/Pictures"),
-                                              "Images (*.png *.jpg *.jpeg)")
-        if not path:
-            return
-        if not ProfilePage.is_picture(path) or os.path.getsize(path) > 100 * 1024 * 1024:
-            self.msg.setText(t("pic_bad"))
-            return
-        if self.mode == 0:
-            dest = self.DESKTOP_DIRS[1]
-            os.makedirs(dest, exist_ok=True)
-            target = os.path.join(dest, os.path.basename(path))
-            if os.path.abspath(path) != os.path.abspath(target):
-                shutil.copyfile(path, target)
-            self.msg.setText("")
-            self.load()
-            self.select(target)
-            return
-        target = os.path.join(self.LOGIN_DIR, os.path.basename(path))
-
-        def done(code, _out):
-            self.load()
-            self.select(target)
-            self.msg.setText("" if code == 0 else t("failed", c=code))
-
-        self.app.runner.run(["install", "-Dm644", path, target], root=True, done=done)
 
     def apply(self):
         its = self.list.selectedItems()

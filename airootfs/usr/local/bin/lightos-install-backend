@@ -164,7 +164,7 @@ fi
 
 # --- package keys + clock: signatures fail ("invalid or not trusted") when the keyring is not ready
 #     yet or the clock is wrong ---
-progress 5 "Preparing package keys"
+progress 11 "Preparing package keys"
 timedatectl set-ntp true 2>/dev/null || true
 systemctl start systemd-timesyncd.service 2>/dev/null || true
 for _ in $(seq 1 20); do
@@ -353,7 +353,7 @@ grep -q '^GRUB_TIMEOUT_STYLE' /mnt/etc/default/grub && sed -i 's/^GRUB_TIMEOUT_S
   || echo 'GRUB_TIMEOUT_STYLE=hidden' >> /mnt/etc/default/grub
 
 if [ "$SIMPLE" = true ]; then
-  progress 80 "Installing Steam"
+  progress 84 "Installing Steam"
   # Steam is 32-bit: enable multilib in the new system and pick the 32-bit graphics driver for this machine
   sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /mnt/etc/pacman.conf
   GPU=$(lspci 2>/dev/null | grep -Ei 'vga|3d|display' || true)

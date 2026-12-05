@@ -111,7 +111,7 @@ if "--add" in sys.argv:
     sys.exit(0)
 
 from PyQt6.QtCore import QFileSystemWatcher, QProcess, QPropertyAnimation, Qt, QTimer
-from PyQt6.QtGui import QAction, QColor, QGuiApplication, QIcon, QKeySequence, QShortcut
+from PyQt6.QtGui import QAction, QGuiApplication, QIcon, QKeySequence, QShortcut
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
                              QPushButton, QSystemTrayIcon, QVBoxLayout, QWidget, QFrame, QButtonGroup)
@@ -421,8 +421,9 @@ class ClipApp:
             self.update_tray()
         # watch history + Light Tools settings so the window stays in sync
         self.watch = QFileSystemWatcher()
+        os.makedirs(DATA_DIR, mode=0o700, exist_ok=True)
+        os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
         for p in (DATA_DIR, os.path.dirname(SETTINGS_FILE)):
-            os.makedirs(p, exist_ok=True)
             self.watch.addPath(p)
         self.watch.directoryChanged.connect(self.on_files)
         self.last_theme = (THEME, LANG)
