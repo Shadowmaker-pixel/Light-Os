@@ -40,8 +40,8 @@ jobs:
           # keep the journal so the boot can be read afterwards
           mount "${LOOP}p2" /mnt && mount "${LOOP}p1" /mnt/boot 2>/dev/null || true
           # send the whole boot log to the serial port so it can be read below
-          sed -i '/^\s*linux /s#$# console=ttyS0,115200 systemd.journald.forward_to_console=1 systemd.journald.max_level_console=info#' /mnt/boot/grub/grub.cfg
-          grep -c "console=ttyS0" /mnt/boot/grub/grub.cfg
+          sed -i '/^\s*linux\s/s#$# console=ttyS0,115200 systemd.journald.forward_to_console=1 systemd.journald.max_level_console=info#' /mnt/boot/grub/grub.cfg
+          grep -c "console=ttyS0" /mnt/boot/grub/grub.cfg || true
           sync && umount -R /mnt
           losetup -d "$LOOP"
 
