@@ -433,7 +433,7 @@ arch-chroot /mnt systemctl enable sddm.service NetworkManager.service systemd-ti
 progress 98 "Finishing"
 sync
 # gpg-agent / dirmngr started by pacman-key and makepkg keep /mnt busy, so stop them first
-for _ in 1 2 3; do pkill -x gpg-agent 2>/dev/null; pkill -x dirmngr 2>/dev/null; pkill -x keyboxd 2>/dev/null; done
+for p in gpg-agent dirmngr keyboxd scdaemon; do pkill -x "$p" 2>/dev/null || true; done
 sleep 1
 cd /
 unmounted=0
