@@ -27,6 +27,8 @@ jobs:
 
       - name: Install onto a disk image
         run: |
+          # the Docker image strips files (NoExtract); the installed system needs them all
+          sed -i '/^NoExtract/d' /etc/pacman.conf
           cp -r airootfs/usr/share/lightos /usr/share/lightos
           install -Dm755 airootfs/usr/local/bin/lightos-install-backend /usr/local/bin/lightos-install-backend
           install -Dm755 airootfs/usr/local/bin/lightos-shell-setup /usr/local/bin/lightos-shell-setup

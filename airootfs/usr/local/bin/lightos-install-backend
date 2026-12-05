@@ -432,5 +432,19 @@ arch-chroot /mnt systemctl enable sddm.service NetworkManager.service systemd-ti
 
 progress 98 "Finishing"
 sync
-umount -R /mnt
+# gpg-agent / dirmngr started by pacman-key and makepkg keep /mnt busy, so stop them first
+for _ in 1 2 3; do pkill -x gpg-agent 2>/dev/null; pkill -x dirmngr 2>/dev/null; pkill -x keyboxd 2>/dev/null; done
+sleep 1
+cd /
+unmounted=0
+for _ in 1 2 3 4 5 6; do
+  if umount -R /mnt 2>/dev/null; then unmounted=1; break; fi
+  command -v fuser >/dev/null 2>&1 && fuser -km /mnt >/dev/null 2>&1
+  sleep 2
+done
+if [ "$unmounted" -ne 1 ] && mountpoint -q /mnt; then
+  echo "WARNING: /mnt was busy, unmounting lazily" >&2
+  umount -Rl /mnt || true
+  sync
+fi
 progress 100 "Done"
