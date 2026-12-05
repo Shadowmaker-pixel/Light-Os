@@ -45,14 +45,14 @@ SHELL_CHOICE=$(get shell)
 
 # desktop environment (mandatory) -> packages + the session name SDDM should preselect
 case "$DE" in
-  kde)      DE_PKGS=(plasma-meta konsole dolphin kate sddm-kcm); SESSION_NAME=plasma ;;
+  kde)      DE_PKGS=(plasma-meta konsole kate sddm-kcm); SESSION_NAME=plasma ;;
   gnome)    DE_PKGS=(gnome); SESSION_NAME=gnome ;;
   cosmic)   DE_PKGS=(cosmic); SESSION_NAME=cosmic ;;
   budgie)   DE_PKGS=(budgie gnome-terminal network-manager-applet); SESSION_NAME=budgie-desktop ;;
   lxqt)     DE_PKGS=(lxqt network-manager-applet); SESSION_NAME=lxqt ;;
   mate)     DE_PKGS=(mate mate-extra network-manager-applet); SESSION_NAME=mate ;;
   none)     # no desktop environment: window manager + shell instead (session = the window manager)
-            DE_PKGS=(xdg-desktop-portal-gtk ttf-jetbrains-mono-nerd network-manager-applet swaybg feh)
+            DE_PKGS=(xdg-desktop-portal-gtk ttf-jetbrains-mono-nerd network-manager-applet swaybg feh dex)
             SESSION_NAME="$WM" ;;
   xfce)     DE_PKGS=(xfce4 xfce4-goodies network-manager-applet); SESSION_NAME=xfce ;;
   cinnamon) DE_PKGS=(cinnamon gnome-terminal network-manager-applet); SESSION_NAME=cinnamon ;;
@@ -92,15 +92,15 @@ if [ "$WM" != none ]; then
     sway/nwg-shell)     AUR_PKGS=(nwg-shell) ;;
     sway/waybar-rofi-swaync) SHELL_PKGS=(waybar rofi swaync) ;;
     sway/eww)           AUR_PKGS=(eww) ;;
-    i3/regolith)        SHELL_PKGS=(rofi picom feh lxappearance thunar) ;;
+    i3/regolith)        SHELL_PKGS=(rofi picom feh lxappearance) ;;
     i3/polybar-rofi)    SHELL_PKGS=(polybar rofi) ;;
     i3/eww)             AUR_PKGS=(eww) ;;
     i3/tint2-rofi)      SHELL_PKGS=(tint2 rofi) ;;
-    i3/xfce-components) SHELL_PKGS=(xfce4-panel xfce4-settings xfdesktop thunar xfce4-terminal) ;;
+    i3/xfce-components) SHELL_PKGS=(xfce4-panel xfce4-settings xfdesktop xfce4-terminal) ;;
     openbox/lxde)       SHELL_PKGS=(lxde); [ "$DE" = none ] && SESSION_NAME=LXDE ;;
-    openbox/mabox)      SHELL_PKGS=(tint2 conky plank rofi lxappearance obconf thunar) ;;
-    openbox/bunsenlabs) SHELL_PKGS=(tint2 conky feh rofi lxappearance obconf thunar) ;;
-    openbox/crunchbangpp) SHELL_PKGS=(tint2 conky feh rofi lxappearance obconf thunar geany) ;;
+    openbox/mabox)      SHELL_PKGS=(tint2 conky plank rofi lxappearance obconf) ;;
+    openbox/bunsenlabs) SHELL_PKGS=(tint2 conky feh rofi lxappearance obconf) ;;
+    openbox/crunchbangpp) SHELL_PKGS=(tint2 conky feh rofi lxappearance obconf geany) ;;
     openbox/tint2-rofi) SHELL_PKGS=(tint2 rofi) ;;
     bspwm/polybar-rofi) SHELL_PKGS=(polybar rofi) ;;
     bspwm/eww)          AUR_PKGS=(eww) ;;
@@ -174,6 +174,9 @@ cp -r /usr/share/lightos/sddm/lightos /mnt/usr/share/sddm/themes/lightos
 install -Dm755 /usr/share/lightos/lightos-set-avatar /mnt/usr/local/bin/lightos-set-avatar
 # Light Tools app
 install -Dm755 /usr/share/lightos/lightos-tools /mnt/usr/local/bin/lightos-tools
+install -Dm755 /usr/share/lightos/lightos-clip /mnt/usr/local/bin/lightos-clip
+install -Dm644 /usr/share/lightos/lightos-clip.desktop /mnt/usr/share/applications/lightos-clip.desktop
+install -Dm644 /usr/share/lightos/lightos-clip-autostart.desktop /mnt/etc/xdg/autostart/lightos-clip.desktop
 install -Dm755 /usr/share/lightos/lightos-wallpaper /mnt/usr/local/bin/lightos-wallpaper
 install -Dm755 /usr/share/lightos/lightos-live-wallpaper /mnt/usr/local/bin/lightos-live-wallpaper
 mkdir -p /mnt/usr/share/backgrounds/lightos /mnt/usr/share/backgrounds/lightos-login
@@ -182,6 +185,26 @@ cp /usr/share/lightos/wallpapers/sddm/* /mnt/usr/share/backgrounds/lightos-login
 chmod -R a+rX /mnt/usr/share/backgrounds
 install -Dm644 /usr/share/lightos/lightos-tools.desktop /mnt/usr/share/applications/lightos-tools.desktop
 install -Dm644 /usr/share/lightos/logo.png /mnt/usr/share/icons/hicolor/512x512/apps/lightos-tools.png
+
+# Light OS file manager is the default everywhere; the stock ones are removed.
+# Without the AppImage in the ISO the stock file manager stays (never leave the system without one).
+if [ -f /usr/share/lightos/files/LightFiles.AppImage ]; then
+  install -Dm755 /usr/share/lightos/files/LightFiles.AppImage /mnt/opt/lightos-files/LightFiles.AppImage
+  ln -sf /opt/lightos-files/LightFiles.AppImage /mnt/usr/local/bin/lightos-files
+  install -Dm644 /usr/share/lightos/lightos-files.desktop /mnt/usr/share/applications/lightos-files.desktop
+  mkdir -p /mnt/etc/xdg
+  printf '[Default Applications]\ninode/directory=lightos-files.desktop\n' > /mnt/etc/xdg/mimeapps.list
+  OLD_FM=(dolphin nautilus thunar nemo caja pcmanfm pcmanfm-qt cosmic-files krusader)
+  # the LXDE shell uses pcmanfm as its desktop manager
+  for fm in "${OLD_FM[@]}"; do
+    [ "$fm" = pcmanfm ] && [ "$SHELL_CHOICE" = lxde ] && continue
+    if arch-chroot /mnt pacman -Qq "$fm" >/dev/null 2>&1; then
+      arch-chroot /mnt pacman -Rdd --noconfirm "$fm" || echo "WARNING: could not remove $fm" >&2
+    fi
+  done
+else
+  echo "WARNING: no Light OS file manager in this ISO; keeping the stock one" >&2
+fi
 
 progress 75 "Configuring system"
 arch-chroot /mnt /bin/bash -e <<EOF

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Light Clip
+Comment=Clipboard history
+Exec=lightos-clip
+Icon=lightos-tools
+Terminal=false
+Categories=Utility;

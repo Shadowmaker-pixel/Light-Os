@@ -103,3 +103,6 @@ python-pyqt6
 mpv
 jq
 ffmpeg
+fuse2
+wl-clipboard
+dex

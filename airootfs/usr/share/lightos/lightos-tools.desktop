@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Light Tools
-Comment=Updates, profile picture, clean-up and programs
+Comment=Updates, programs, autostart, wallpapers and profile picture
 Exec=lightos-tools
 Icon=lightos-tools
 Terminal=false

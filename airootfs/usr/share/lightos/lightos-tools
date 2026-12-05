@@ -4,6 +4,8 @@ import getpass
 import json
 import os
 import re
+import configparser
+import glob
 import shutil
 import subprocess
 import sys
@@ -23,7 +25,8 @@ LOGO_PATHS = ["/usr/share/icons/hicolor/512x512/apps/lightos-tools.png",
 SETTINGS_FILE = os.path.expanduser("~/.config/lightos-tools/settings.json")
 
 # ---- settings (saved per user) ----
-DEFAULTS = {"theme": "midnight", "language": "auto", "ask_password": False, "auto_check": True}
+DEFAULTS = {"theme": "midnight", "language": "auto", "ask_password": False, "auto_check": True,
+            "clip_max": 100}
 SETTINGS = dict(DEFAULTS)
 
 
@@ -93,12 +96,133 @@ def T():
     """Colors of the active theme."""
     return THEMES[SETTINGS["theme"]]
 
+# ---- autostart ----
+XDG_SYS = "/etc/xdg/autostart"
+XDG_USER = os.path.expanduser("~/.config/autostart")
+CRIT_XDG = (("polkit", ("Rechteverwaltung", "permission handling")),
+            ("keyring|kwalletd|gcr-ssh", ("Passwörter & Schlüssel", "passwords & keys")),
+            ("pipewire|wireplumber|pulseaudio", ("Ton", "sound")),
+            ("xdg-desktop-portal|at-spi|dbus", ("Systemdienst", "system service")),
+            ("plymouth", ("Boot-Animation", "boot animation")))
+SERVICES = (("plymouth-start.service", "Plymouth", ("Boot-Animation", "boot animation"), True),
+            ("plymouth-quit.service", "Plymouth (Ende)", ("Boot-Animation", "boot animation"), True),
+            ("plymouth-quit-wait.service", "Plymouth (Warten)", ("Boot-Animation", "boot animation"), True),
+            ("sddm.service", "SDDM", ("Login-Bildschirm", "login screen"), True),
+            ("NetworkManager.service", "NetworkManager", ("Netzwerk", "network"), True),
+            ("systemd-timesyncd.service", "Uhrzeit-Abgleich", ("Uhrzeit", "clock"), True),
+            ("bluetooth.service", "Bluetooth", None, False),
+            ("cups.service", "Drucker (CUPS)", None, False),
+            ("fstrim.timer", "SSD-Trim", None, False))
+
+
+def parse_desktop(path):
+    cp = configparser.RawConfigParser(strict=False, interpolation=None)
+    try:
+        cp.read(path, encoding="utf-8")
+        d = dict(cp["Desktop Entry"])
+    except (configparser.Error, KeyError, OSError, UnicodeDecodeError):
+        return None
+    return d
+
+
+def xdg_enabled(d):
+    return d.get("hidden", "false").lower() != "true" and d.get("x-gnome-autostart-enabled", "true").lower() != "false"
+
+
+def autostart_entries():
+    found = {}
+    for base, user in ((XDG_SYS, False), (XDG_USER, True)):
+        for path in sorted(glob.glob(os.path.join(base, "*.desktop"))):
+            d = parse_desktop(path)
+            if d is None:
+                continue
+            fid = os.path.basename(path)
+            old = found.get(fid)
+            name = d.get("name") or (old or {}).get("name") or fid[:-8]
+            found[fid] = {"id": fid, "kind": "xdg", "name": name, "exec": d.get("exec", d.get("x-lightos-exec", "")),
+                          "enabled": xdg_enabled(d), "user_only": user and old is None,
+                          "added": d.get("x-lightos-added") == "true"}
+    out = []
+    for e in found.values():
+        e["crit"] = None
+        for pat, why in CRIT_XDG:
+            if re.search(pat, e["id"], re.I):
+                e["crit"] = why
+        out.append(e)
+    return out
+
+
+def service_entries():
+    units = {}
+    for line in read(["systemctl", "list-unit-files", "--no-legend", "--no-pager", "--type=service,timer"]).splitlines():
+        parts = line.split()
+        if len(parts) >= 2:
+            units[parts[0]] = parts[1]
+    out = []
+    for unit, name, why, crit in SERVICES:
+        if unit in units:
+            st = units[unit]
+            out.append({"id": unit, "kind": "service", "name": name, "exec": unit, "state": st,
+                        "enabled": st not in ("disabled", "masked"), "crit": why if crit else None,
+                        "user_only": False, "added": False})
+    return out
+
+
+def set_xdg_enabled(fid, on):
+    """Per-user override of an autostart entry (works for system entries too)."""
+    os.makedirs(XDG_USER, exist_ok=True)
+    user = os.path.join(XDG_USER, fid)
+    sysf = os.path.join(XDG_SYS, fid)
+    own = parse_desktop(user)
+    if os.path.exists(sysf) and not (own and own.get("x-lightos-added") == "true"):
+        if on:
+            try:
+                os.remove(user)
+            except OSError:
+                pass
+        else:
+            sd = parse_desktop(sysf) or {}
+            with open(user, "w") as f:
+                f.write(f"[Desktop Entry]\nType=Application\nName={sd.get('name', fid[:-8])}\nHidden=true\n")
+        return
+    d = own or {}
+    lines = ["[Desktop Entry]", "Type=Application"]
+    for k, v in d.items():
+        if k not in ("type", "hidden", "x-gnome-autostart-enabled"):
+            lines.append(f"{k[:1].upper() + k[1:] if k.islower() and '-' not in k else k}={v}")
+    if not on:
+        lines.append("Hidden=true")
+    with open(user, "w") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def clip_enabled():
+    own = parse_desktop(os.path.join(XDG_USER, "lightos-clip.desktop"))
+    return own is None or xdg_enabled(own)
+
 
 TEXT = {
     "title": ("Light Tools", "Light Tools"),
     "nav_home": ("Übersicht", "Overview"),
     "nav_updates": ("Updates", "Updates"),
     "nav_profile": ("Profilbild", "Profile picture"),
+    "pk_programs": ("Programme", "Programs"), "pk_autostart": ("Autostart", "Autostart"),
+    "as_lead": ("Programme, die beim Anmelden starten.", "Programs that start when you log in."),
+    "as_add": ("Hinzufügen …", "Add …"), "as_remove": ("Entfernen", "Remove"),
+    "as_off": ("Deaktivieren", "Disable"), "as_on": ("Aktivieren", "Enable"),
+    "as_pick": ("Programm wählen", "Choose a program"), "as_custom": ("Eigener Befehl …", "Custom command …"),
+    "as_cmd": ("Befehl eingeben:", "Enter a command:"), "as_system": ("System", "System"),
+    "as_warn_t": ("Achtung", "Warning"),
+    "as_warn": ("„{n}“ gehört zum System ({w}).\n\nWenn du es deaktivierst, kann der PC nicht mehr richtig starten, "
+                "es fehlen Funktionen oder der Login geht kaputt.\n\nWirklich deaktivieren?",
+                "\"{n}\" is part of the system ({w}).\n\nDisabling it can keep the PC from starting properly, "
+                "break features or the login.\n\nReally disable it?"),
+    "as_next": ("Gilt ab dem nächsten Start.", "Applies from the next start."),
+    "as_none": ("Keine Einträge.", "No entries."),
+    "set_clip": ("Light Clip", "Light Clip"),
+    "opt_clip": ("Zwischenablage-Verlauf im Hintergrund", "Clipboard history in the background"),
+    "clip_clear": ("Verlauf löschen", "Clear history"),
+    "nav_clip": ("Light Clip", "Light Clip"), "lead_clip": ("Zwischenablage-Verlauf öffnen", "Open the clipboard history"),
     "nav_wallpapers": ("Wallpapers", "Wallpapers"),
     "lead_wallpapers": ("Bild auswählen und anwenden.", "Pick a picture and apply it."),
     "wp_add": ("Bild hinzufügen …", "Add picture …"),
@@ -528,9 +652,12 @@ class HomePage(Page):
         tiles.setSpacing(12)
         items = (("⟳", t("nav_updates"), t("lead_updates"), 1), ("▤", t("nav_packages"), t("lead_packages"), 2),
                  ("✦", t("nav_clean"), t("lead_clean"), 3), ("▧", t("nav_wallpapers"), t("lead_wallpapers"), 4),
-                 ("◉", t("nav_profile"), t("pic_hint"), 5))
+                 ("◉", t("nav_profile"), t("pic_hint"), 5),
+                 ("✂", t("nav_clip"), t("lead_clip"), "clip"))
         for i, (icon, title, sub, page) in enumerate(items):
-            tl = tile(icon, title, sub if len(sub) < 46 else sub[:44] + "…", lambda n=page: app.show_page(n))
+            tl = tile(icon, title, sub if len(sub) < 46 else sub[:44] + "…",
+                      (lambda: QProcess.startDetached("lightos-clip", [])) if page == "clip"
+                      else (lambda n=page: app.show_page(n)))
             tiles.addWidget(tl, i // 2, i % 2)
         self.lay.addLayout(tiles)
         self.lay.addStretch(1)
@@ -1215,28 +1342,180 @@ class CleanPage(Page):
                             lambda c, o: self.refresh(), root=True)
 
 
+class AutostartPanel(QWidget):
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(14)
+        lay.addWidget(label(t("as_lead"), "muted"))
+        self.list = QListWidget()
+        self.list.itemSelectionChanged.connect(self.sync)
+        lay.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        self.b_toggle = button(t("as_off"), self.toggle, True)
+        self.b_add = button(t("as_add"), self.add)
+        self.b_rm = button(t("as_remove"), self.remove)
+        for b in (self.b_toggle, self.b_add, self.b_rm):
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.msg = label("", "muted")
+        lay.addWidget(self.msg)
+        self.entries = []
+        self.refresh()
+
+    def refresh(self):
+        keep = self.current()
+        self.entries = sorted(autostart_entries() + service_entries(),
+                              key=lambda e: (e["kind"] == "service", e["name"].lower()))
+        self.list.clear()
+        for e in self.entries:
+            mark = "●" if e["enabled"] else "○"
+            tag = ""
+            if e["kind"] == "service" or e["crit"]:
+                tag = "   [" + t("as_system") + "]"
+            sub = e["exec"] if e["kind"] == "xdg" else ""
+            it = QListWidgetItem(f"{mark}  {e['name']}{tag}" + (f"\n{sub}" if sub else ""))
+            it.setData(Qt.ItemDataRole.UserRole, e["id"])
+            self.list.addItem(it)
+            if keep and keep["id"] == e["id"]:
+                self.list.setCurrentItem(it)
+        if not self.entries:
+            self.msg.setText(t("as_none"))
+        self.sync()
+
+    def current(self):
+        it = self.list.currentItem()
+        if not it:
+            return None
+        fid = it.data(Qt.ItemDataRole.UserRole)
+        return next((e for e in self.entries if e["id"] == fid), None)
+
+    def sync(self):
+        e = self.current()
+        self.b_toggle.setEnabled(e is not None)
+        self.b_toggle.setText(t("as_off") if e is None or e["enabled"] else t("as_on"))
+        self.b_rm.setEnabled(e is not None and e["kind"] == "xdg" and (e["user_only"] or e["added"]) and not e["crit"])
+
+    def toggle(self):
+        e = self.current()
+        if e is None:
+            return
+        on = not e["enabled"]
+        if not on and e["crit"]:
+            why = e["crit"][0 if is_german() else 1]
+            ans = QMessageBox.warning(self, t("as_warn_t"), t("as_warn", n=e["name"], w=why),
+                                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                                      QMessageBox.StandardButton.Cancel)
+            if ans != QMessageBox.StandardButton.Yes:
+                return
+        if e["kind"] == "xdg":
+            try:
+                set_xdg_enabled(e["id"], on)
+            except OSError as ex:
+                self.msg.setText(str(ex))
+                return
+            self.msg.setText(t("as_next"))
+            self.refresh()
+            return
+        if e["state"] in ("static", "masked", "indirect", "generated", "alias"):
+            verb = "unmask" if on else "mask"
+        else:
+            verb = "enable" if on else "disable"
+
+        def done(code, _out):
+            self.msg.setText(t("as_next") if code == 0 else t("failed", c=code))
+            self.refresh()
+
+        self.app.runner.run(["systemctl", verb, e["id"]], root=True, done=done)
+
+    def add(self):
+        apps = {}
+        for path in sorted(glob.glob("/usr/share/applications/*.desktop")):
+            d = parse_desktop(path)
+            if d and d.get("nodisplay", "false").lower() != "true" and d.get("type", "Application") == "Application":
+                apps[d.get("name", os.path.basename(path)[:-8])] = d.get("exec", "")
+        names = [t("as_custom")] + sorted(apps, key=str.lower)
+        name, ok = QInputDialog.getItem(self, t("as_add"), t("as_pick"), names, 0, False)
+        if not ok:
+            return
+        if name == t("as_custom"):
+            cmd, ok = QInputDialog.getText(self, t("as_add"), t("as_cmd"))
+            cmd = cmd.strip()
+            if not ok or not cmd or "\n" in cmd:
+                return
+            name = cmd.split()[0].rsplit("/", 1)[-1]
+        else:
+            cmd = re.sub(r"\s%[A-Za-z]", "", apps[name]).strip()
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "app"
+        os.makedirs(XDG_USER, exist_ok=True)
+        with open(os.path.join(XDG_USER, f"{slug}.desktop"), "w") as f:
+            f.write(f"[Desktop Entry]\nType=Application\nName={name}\nExec={cmd}\nX-LightOS-Added=true\n")
+        self.msg.setText(t("as_next"))
+        self.refresh()
+
+    def remove(self):
+        e = self.current()
+        if e is None:
+            return
+        try:
+            os.remove(os.path.join(XDG_USER, e["id"]))
+        except OSError:
+            pass
+        self.refresh()
+
+
 class PackagesPage(Page):
     def __init__(self, app):
         super().__init__(app, t("nav_packages"), t("lead_packages"))
+        seg = QHBoxLayout()
+        grp = QButtonGroup(self)
+        for i, key in enumerate(("pk_programs", "pk_autostart")):
+            b = QPushButton(t(key))
+            b.setObjectName("seg")
+            b.setCheckable(True)
+            b.setChecked(i == 0)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, n=i: self.show_part(n))
+            grp.addButton(b)
+            seg.addWidget(b)
+        seg.addStretch(1)
+        self.lay.addLayout(seg)
+        self.stack = QStackedWidget()
+        self.lay.addWidget(self.stack, 1)
+        self.pk = QWidget()
+        pl = QVBoxLayout(self.pk)
+        pl.setContentsMargins(0, 0, 0, 0)
+        pl.setSpacing(14)
+        self.auto = AutostartPanel(app)
+        self.stack.addWidget(self.pk)
+        self.stack.addWidget(self.auto)
         row = QHBoxLayout()
         self.q = QLineEdit()
         self.q.setPlaceholderText(t("search"))
         self.q.returnPressed.connect(self.find)
         row.addWidget(self.q, 1)
         row.addWidget(button(t("find"), self.find, True))
-        self.lay.addLayout(row)
+        pl.addLayout(row)
         self.list = QListWidget()
-        self.lay.addWidget(self.list, 1)
+        pl.addWidget(self.list, 1)
         row2 = QHBoxLayout()
         self.b_in = button(t("install"), self.install, True)
         self.b_rm = button(t("remove"), self.remove)
         row2.addWidget(self.b_in)
         row2.addWidget(self.b_rm)
         row2.addStretch(1)
-        self.lay.addLayout(row2)
+        pl.addLayout(row2)
         self.log = log_box()
         self.log.setMaximumHeight(120)
-        self.lay.addWidget(self.log)
+        pl.addWidget(self.log)
+
+    def show_part(self, n):
+        self.stack.setCurrentIndex(n)
+        if n == 1:
+            self.auto.refresh()
 
     def find(self):
         term = self.q.text().strip()
@@ -1340,7 +1619,35 @@ class SettingsPage(Page):
             sw.toggled.connect(lambda on, k=key: app.set_option(k, on))
             h.addWidget(sw)
             self.lay.addWidget(f)
+        self.lay.addSpacing(8)
+        self.lay.addWidget(label(t("set_clip").upper(), "h2", False))
+        f = QFrame()
+        f.setObjectName("card")
+        h = QHBoxLayout(f)
+        h.setContentsMargins(16, 12, 16, 12)
+        h.addWidget(label(t("opt_clip"), "cardValue", False), 1)
+        sw = Switch(clip_enabled())
+        sw.toggled.connect(self.clip_toggle)
+        h.addWidget(sw)
+        self.lay.addWidget(f)
+        self.lay.addWidget(button(t("clip_clear"), self.clip_clear), 0, Qt.AlignmentFlag.AlignLeft)
         self.lay.addStretch(1)
+
+    @staticmethod
+    def clip_toggle(on):
+        try:
+            set_xdg_enabled("lightos-clip.desktop", on)
+        except OSError:
+            return
+        if on:
+            QProcess.startDetached("lightos-clip", ["--daemon"])
+
+    @staticmethod
+    def clip_clear():
+        try:
+            os.remove(os.path.expanduser("~/.local/share/lightos/clip/history.json"))
+        except OSError:
+            pass
 
 
 class NavButton(QPushButton):

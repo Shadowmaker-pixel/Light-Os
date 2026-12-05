@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Light Clip
+Comment=Clipboard history in the background
+Exec=lightos-clip --daemon
+Icon=lightos-tools
+Terminal=false

@@ -156,5 +156,6 @@ case "$SHELL_ID" in
     *) autostart "lightos-wallpaper" ;;
 esac
 autostart "lightos-live-wallpaper auto"
+autostart "dex -a"   # starts /etc/xdg/autostart + ~/.config/autostart entries (Light Clip, polkit, Autostart list in Light Tools)
 
 echo "shell $WM/$SHELL_ID configured"

@@ -25,6 +25,17 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: Add file manager AppImage (if uploaded to file-manager/)
+        run: |
+          fm=$(ls file-manager/*.AppImage 2>/dev/null | head -n1 || true)
+          if [ -n "$fm" ]; then
+            mkdir -p airootfs/usr/share/lightos/files
+            cp "$fm" airootfs/usr/share/lightos/files/LightFiles.AppImage
+            chmod 755 airootfs/usr/share/lightos/files/LightFiles.AppImage
+          else
+            echo "No AppImage in file-manager/, stock file manager stays"
+          fi
+
       - name: Build ISO (retries on flaky mirror downloads)
         run: |
           for attempt in 1 2 3; do

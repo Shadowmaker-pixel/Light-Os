@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+"""Light Clip - small clipboard history for Light OS (text). Shares theme + language with Light Tools.
+
+  lightos-clip            open the window (starts the background part if it is not running)
+  lightos-clip --daemon   background only (tray icon + history), used for autostart
+  lightos-clip --add      read text from stdin into the history (used by wl-paste --watch)
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+
+DATA_DIR = os.path.expanduser("~/.local/share/lightos/clip")
+HISTORY = os.path.join(DATA_DIR, "history.json")
+PAUSE_FLAG = os.path.expanduser("~/.config/lightos/clip-paused")
+SETTINGS_FILE = os.path.expanduser("~/.config/lightos-tools/settings.json")
+LOGO = "/usr/share/icons/hicolor/512x512/apps/lightos-tools.png"
+MAX_LEN = 100_000
+
+THEMES = {
+    "midnight": {"name": ("Mitternacht", "Midnight"), "dark": True,
+                 "bg": "#08090b", "side": "#0c0d10", "panel": "#101114", "panel2": "#14161a", "line": "#25282d",
+                 "line2": "#343a42", "text": "#f4f5f7", "text2": "#d8dde3", "muted": "#9298a2", "input": "#090a0c",
+                 "accent": "#d9f1ff", "accent_hover": "#eff9ff", "accent_text": "#101820",
+                 "accent_soft": "#14232d", "accent_line": "#b4e6ff", "good": "#7ee787", "bad": "#ec9292"},
+    "gold": {"name": ("Gold", "Gold"), "dark": True,
+             "bg": "#0a0907", "side": "#0e0d0a", "panel": "#14120e", "panel2": "#1a1712", "line": "#2b2820",
+             "line2": "#3d382c", "text": "#f7f5ef", "text2": "#e0dccf", "muted": "#a39d8c", "input": "#0b0a07",
+             "accent": "#ffd21e", "accent_hover": "#ffe066", "accent_text": "#1a1400",
+             "accent_soft": "#2a2410", "accent_line": "#ffd21e", "good": "#9be37e", "bad": "#ee8f7a"},
+    "ocean": {"name": ("Ozean", "Ocean"), "dark": True,
+              "bg": "#060d12", "side": "#09131a", "panel": "#0c1820", "panel2": "#102029", "line": "#1e3340",
+              "line2": "#2b4658", "text": "#f0f7fb", "text2": "#cfe1ec", "muted": "#8aa3b3", "input": "#071016",
+              "accent": "#4cc9f0", "accent_hover": "#7bdaf5", "accent_text": "#04141c",
+              "accent_soft": "#0f2b38", "accent_line": "#4cc9f0", "good": "#7ee787", "bad": "#f09090"},
+    "forest": {"name": ("Wald", "Forest"), "dark": True,
+               "bg": "#070b08", "side": "#0a100b", "panel": "#0e1510", "panel2": "#131c15", "line": "#223024",
+               "line2": "#30443a", "text": "#f1f7f2", "text2": "#d2e0d5", "muted": "#8fa595", "input": "#080d09",
+               "accent": "#7ee787", "accent_hover": "#a3f0a9", "accent_text": "#06140a",
+               "accent_soft": "#13291a", "accent_line": "#7ee787", "good": "#7ee787", "bad": "#ee9a9a"},
+    "light": {"name": ("Hell", "Light"), "dark": False,
+              "bg": "#f3f5f7", "side": "#e9ecf0", "panel": "#ffffff", "panel2": "#f6f7f9", "line": "#d5d9df",
+              "line2": "#c3c9d1", "text": "#14171a", "text2": "#2a2f35", "muted": "#6a7280", "input": "#ffffff",
+              "accent": "#1d2733", "accent_hover": "#2c3b4c", "accent_text": "#ffffff",
+              "accent_soft": "#e3eef8", "accent_line": "#3b82c4", "good": "#1f8a3b", "bad": "#c0392b"},
+}
+
+
+def settings():
+    data = {}
+    try:
+        with open(SETTINGS_FILE) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        pass
+    theme = data.get("theme") if data.get("theme") in THEMES else "midnight"
+    lang = data.get("language", "auto")
+    if lang not in ("de", "en"):
+        lang = "de" if os.environ.get("LC_ALL", os.environ.get("LANG", "")).startswith("de") else "en"
+    try:
+        limit = max(10, min(500, int(data.get("clip_max", 100))))
+    except (TypeError, ValueError):
+        limit = 100
+    return theme, lang, limit
+
+
+# ---- history (private to the user: it may hold passwords) ----
+def load_history():
+    try:
+        with open(HISTORY) as f:
+            items = json.load(f)
+        return [i for i in items if isinstance(i, dict) and isinstance(i.get("t"), str)]
+    except (OSError, ValueError):
+        return []
+
+
+def save_history(items):
+    os.makedirs(DATA_DIR, mode=0o700, exist_ok=True)
+    tmp = HISTORY + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(items, f)
+    os.replace(tmp, HISTORY)
+
+
+def add_text(text):
+    if os.path.exists(PAUSE_FLAG) or not text.strip() or len(text) > MAX_LEN:
+        return
+    items = load_history()
+    pin = False
+    for i in items:
+        if i["t"] == text:
+            pin = bool(i.get("pin"))
+            items.remove(i)
+            break
+    items.insert(0, {"t": text, "pin": pin, "ts": int(time.time())})
+    limit = settings()[2]
+    keep, loose = [], 0
+    for i in items:
+        if i.get("pin"):
+            keep.append(i)
+        elif loose < limit:
+            keep.append(i)
+            loose += 1
+    save_history(keep)
+
+
+if "--add" in sys.argv:
+    add_text(sys.stdin.read().rstrip("\n"))
+    sys.exit(0)
+
+from PyQt6.QtCore import QFileSystemWatcher, QProcess, QPropertyAnimation, Qt, QTimer
+from PyQt6.QtGui import QAction, QColor, QGuiApplication, QIcon, QKeySequence, QShortcut
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+                             QPushButton, QSystemTrayIcon, QVBoxLayout, QWidget, QFrame, QButtonGroup)
+
+TEXT = {
+    "search": ("Suchen …", "Search …"),
+    "all": ("Alle", "All"), "pinned": ("Angeheftet", "Pinned"),
+    "copy": ("Kopieren", "Copy"), "pin": ("Anheften", "Pin"), "unpin": ("Lösen", "Unpin"),
+    "delete": ("Löschen", "Delete"), "clear": ("Verlauf leeren", "Clear history"),
+    "empty": ("Noch nichts kopiert.", "Nothing copied yet."),
+    "pause": ("Pause", "Pause"), "resume": ("Weiter", "Resume"),
+    "tools": ("Light Tools", "Light Tools"), "open": ("Öffnen", "Open"), "quit": ("Beenden", "Quit"),
+    "paused": ("Pausiert – es wird nichts gespeichert.", "Paused - nothing is saved."),
+}
+THEME, LANG, _ = settings()
+
+
+def t(key):
+    return TEXT[key][0 if LANG == "de" else 1]
+
+
+def style():
+    c = THEMES[THEME]
+    return f"""
+* {{ font-family: 'Inter', 'Noto Sans', 'DejaVu Sans', sans-serif; font-size: 13px; color: {c['text']}; outline: 0; }}
+QFrame#root {{ background: {c['bg']}; border: 1px solid {c['line2']}; border-radius: 18px; }}
+QLabel#title {{ font-weight: 700; letter-spacing: 2px; font-size: 12px; }}
+QLabel#muted {{ color: {c['muted']}; font-size: 12px; }}
+QPushButton {{ padding: 8px 14px; border-radius: 10px; border: 1px solid {c['line2']}; background: {c['panel2']}; }}
+QPushButton:hover {{ background: {c['line']}; }}
+QPushButton:disabled {{ color: {c['muted']}; background: {c['panel']}; border-color: {c['line']}; }}
+QPushButton#primary {{ background: {c['accent']}; color: {c['accent_text']}; border-color: {c['accent']}; font-weight: 600; }}
+QPushButton#primary:hover {{ background: {c['accent_hover']}; }}
+QPushButton#icon {{ padding: 4px 10px; border: none; background: transparent; color: {c['muted']}; font-size: 15px; }}
+QPushButton#icon:hover {{ color: {c['text']}; background: {c['panel2']}; }}
+QPushButton#seg {{ padding: 6px 14px; color: {c['muted']}; background: {c['panel']}; }}
+QPushButton#seg:checked {{ background: {c['accent']}; color: {c['accent_text']}; border-color: {c['accent']}; font-weight: 600; }}
+QLineEdit {{ background: {c['input']}; border: 1px solid {c['line2']}; border-radius: 10px; padding: 9px 12px; }}
+QLineEdit:focus {{ border-color: {c['accent_line']}; }}
+QListWidget {{ background: transparent; border: none; }}
+QListWidget::item {{ background: {c['panel']}; border: 1px solid {c['line']}; border-radius: 12px; padding: 10px 12px; margin: 0 0 6px 0; }}
+QListWidget::item:hover {{ background: {c['panel2']}; border-color: {c['line2']}; }}
+QListWidget::item:selected {{ background: {c['accent_soft']}; border-color: {c['accent_line']}; color: {c['text']}; }}
+QScrollBar:vertical {{ background: transparent; width: 8px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: {c['line2']}; border-radius: 4px; min-height: 30px; }}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+"""
+
+
+class Header(QWidget):
+    """Drag area of the frameless window."""
+
+    def mousePressEvent(self, e):
+        h = self.window().windowHandle()
+        if h is not None and e.button() == Qt.MouseButton.LeftButton:
+            h.startSystemMove()
+
+
+class ClipWindow(QWidget):
+    def __init__(self, app_ref):
+        super().__init__()
+        self.app_ref = app_ref
+        self.setWindowTitle("Light Clip")
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.resize(400, 580)
+        self.view = 0
+        self.items = []
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        root = QFrame()
+        root.setObjectName("root")
+        outer.addWidget(root)
+        lay = QVBoxLayout(root)
+        lay.setContentsMargins(16, 12, 16, 16)
+        lay.setSpacing(10)
+
+        head = Header()
+        hl = QHBoxLayout(head)
+        hl.setContentsMargins(0, 0, 0, 0)
+        title = QLabel("LIGHT CLIP")
+        title.setObjectName("title")
+        hl.addWidget(title)
+        hl.addStretch(1)
+        self.b_pause = QPushButton()
+        self.b_pause.setObjectName("icon")
+        self.b_pause.clicked.connect(self.toggle_pause)
+        self.b_tools = QPushButton("⚙")
+        self.b_tools.setObjectName("icon")
+        self.b_tools.clicked.connect(lambda: QProcess.startDetached("lightos-tools", []))
+        b_close = QPushButton("✕")
+        b_close.setObjectName("icon")
+        b_close.clicked.connect(self.hide)
+        for b in (self.b_pause, self.b_tools, b_close):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            hl.addWidget(b)
+        lay.addWidget(head)
+
+        self.search = QLineEdit()
+        self.search.textChanged.connect(self.refresh)
+        lay.addWidget(self.search)
+
+        seg = QHBoxLayout()
+        seg.setSpacing(6)
+        grp = QButtonGroup(self)
+        self.tabs = []
+        for i in range(2):
+            b = QPushButton()
+            b.setObjectName("seg")
+            b.setCheckable(True)
+            b.setChecked(i == 0)
+            b.clicked.connect(lambda _=False, n=i: self.set_view(n))
+            grp.addButton(b)
+            seg.addWidget(b)
+            self.tabs.append(b)
+        seg.addStretch(1)
+        self.note = QLabel()
+        self.note.setObjectName("muted")
+        seg.addWidget(self.note)
+        lay.addLayout(seg)
+
+        self.list = QListWidget()
+        self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.list.itemActivated.connect(lambda _i: self.copy_selected())
+        self.list.itemDoubleClicked.connect(lambda _i: self.copy_selected())
+        lay.addWidget(self.list, 1)
+        self.empty = QLabel()
+        self.empty.setObjectName("muted")
+        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(self.empty)
+
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.b_copy = QPushButton()
+        self.b_copy.setObjectName("primary")
+        self.b_copy.clicked.connect(self.copy_selected)
+        self.b_pin = QPushButton()
+        self.b_pin.clicked.connect(self.pin_selected)
+        self.b_del = QPushButton()
+        self.b_del.clicked.connect(self.delete_selected)
+        self.b_clear = QPushButton()
+        self.b_clear.clicked.connect(self.clear_all)
+        for b in (self.b_copy, self.b_pin, self.b_del):
+            row.addWidget(b)
+        row.addStretch(1)
+        row.addWidget(self.b_clear)
+        lay.addLayout(row)
+        for b in (self.b_copy, self.b_pin, self.b_del, self.b_clear, self.b_pause, *self.tabs):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        QShortcut(QKeySequence("Escape"), self, self.hide)
+        QShortcut(QKeySequence("Delete"), self, self.delete_selected)
+        QShortcut(QKeySequence("Ctrl+P"), self, self.pin_selected)
+        QShortcut(QKeySequence("Ctrl+F"), self, self.search.setFocus)
+        self.list.itemSelectionChanged.connect(self.sync_buttons)
+        self.anim = QPropertyAnimation(self, b"windowOpacity")
+        self.anim.setDuration(140)
+        self.retranslate()
+
+    def retranslate(self):
+        self.search.setPlaceholderText(t("search"))
+        self.tabs[0].setText(t("all"))
+        self.tabs[1].setText(t("pinned"))
+        self.b_copy.setText(t("copy"))
+        self.b_del.setText(t("delete"))
+        self.b_clear.setText(t("clear"))
+        self.empty.setText(t("empty"))
+        self.update_pause()
+        self.refresh()
+
+    def update_pause(self):
+        paused = os.path.exists(PAUSE_FLAG)
+        self.b_pause.setText("▶" if paused else "❚❚")
+        self.b_pause.setToolTip(t("resume") if paused else t("pause"))
+        self.note.setText(t("paused") if paused else "")
+
+    def toggle_pause(self):
+        try:
+            if os.path.exists(PAUSE_FLAG):
+                os.remove(PAUSE_FLAG)
+            else:
+                os.makedirs(os.path.dirname(PAUSE_FLAG), exist_ok=True)
+                open(PAUSE_FLAG, "w").close()
+        except OSError:
+            pass
+        self.update_pause()
+        self.app_ref.update_tray()
+
+    def set_view(self, n):
+        self.view = n
+        self.refresh()
+
+    def refresh(self, *_):
+        sel = self.current_text()
+        self.items = load_history()
+        q = self.search.text().strip().lower()
+        self.list.clear()
+        for it in self.items:
+            if (self.view == 1 and not it.get("pin")) or (q and q not in it["t"].lower()):
+                continue
+            lines = [ln.strip() for ln in it["t"].strip().splitlines() if ln.strip()]
+            preview = "\n".join(lines[:3]) if lines else it["t"][:80]
+            if len(lines) > 3:
+                preview += " …"
+            if len(preview) > 220:
+                preview = preview[:218] + "…"
+            li = QListWidgetItem(("★  " if it.get("pin") else "") + preview)
+            li.setData(Qt.ItemDataRole.UserRole, it["t"])
+            self.list.addItem(li)
+            if it["t"] == sel:
+                self.list.setCurrentItem(li)
+        if self.list.currentItem() is None and self.list.count():
+            self.list.setCurrentRow(0)
+        self.empty.setVisible(self.list.count() == 0)
+        self.sync_buttons()
+
+    def current_text(self):
+        it = self.list.currentItem()
+        return it.data(Qt.ItemDataRole.UserRole) if it else None
+
+    def sync_buttons(self):
+        has = self.current_text() is not None
+        for b in (self.b_copy, self.b_pin, self.b_del):
+            b.setEnabled(has)
+        pinned = any(i["t"] == self.current_text() and i.get("pin") for i in self.items)
+        self.b_pin.setText(t("unpin") if pinned else t("pin"))
+        self.b_clear.setEnabled(bool(self.items))
+
+    def copy_selected(self):
+        text = self.current_text()
+        if text is None:
+            return
+        QGuiApplication.clipboard().setText(text)
+        self.hide()
+
+    def mutate(self, fn):
+        items = load_history()
+        fn(items)
+        save_history(items)
+        self.refresh()
+
+    def pin_selected(self):
+        text = self.current_text()
+        if text is not None:
+            def f(items):
+                for i in items:
+                    if i["t"] == text:
+                        i["pin"] = not i.get("pin")
+            self.mutate(f)
+
+    def delete_selected(self):
+        text = self.current_text()
+        if text is not None:
+            self.mutate(lambda items: items.__setitem__(slice(None), [i for i in items if i["t"] != text]))
+
+    def clear_all(self):
+        self.mutate(lambda items: items.__setitem__(slice(None), [i for i in items if i.get("pin")]))
+
+    def present(self):
+        self.refresh()
+        self.search.clear()
+        screen = QGuiApplication.primaryScreen().availableGeometry()
+        self.move(screen.center().x() - self.width() // 2, screen.center().y() - self.height() // 2)
+        self.setWindowOpacity(0.0)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.list.setFocus()
+        self.anim.stop()
+        self.anim.setStartValue(0.0)
+        self.anim.setEndValue(1.0)
+        self.anim.start()
+
+
+class ClipApp:
+    SERVER = "lightos-clip-" + str(os.getuid())
+
+    def __init__(self, app, show):
+        self.app = app
+        self.win = ClipWindow(self)
+        self.paused_note = None
+        self.server = QLocalServer()
+        QLocalServer.removeServer(self.SERVER)
+        self.server.listen(self.SERVER)
+        self.server.newConnection.connect(self.on_connect)
+        self.tray = None
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray = QSystemTrayIcon(QIcon(LOGO) if os.path.exists(LOGO) else QIcon())
+            self.tray.setToolTip("Light Clip")
+            menu = QMenu()
+            a_open = QAction(t("open"), menu)
+            a_open.triggered.connect(self.win.present)
+            self.a_pause = QAction("", menu)
+            self.a_pause.triggered.connect(self.win.toggle_pause)
+            a_quit = QAction(t("quit"), menu)
+            a_quit.triggered.connect(app.quit)
+            menu.addAction(a_open)
+            menu.addAction(self.a_pause)
+            menu.addSeparator()
+            menu.addAction(a_quit)
+            self.menu = menu
+            self.tray.setContextMenu(menu)
+            self.tray.activated.connect(lambda r: self.win.present()
+                                        if r == QSystemTrayIcon.ActivationReason.Trigger else None)
+            self.tray.show()
+            self.update_tray()
+        # watch history + Light Tools settings so the window stays in sync
+        self.watch = QFileSystemWatcher()
+        for p in (DATA_DIR, os.path.dirname(SETTINGS_FILE)):
+            os.makedirs(p, exist_ok=True)
+            self.watch.addPath(p)
+        self.watch.directoryChanged.connect(self.on_files)
+        self.last_theme = (THEME, LANG)
+        app.setStyleSheet(style())
+        self.start_listener()
+        if show:
+            self.win.present()
+
+    def update_tray(self):
+        if self.tray is not None:
+            self.a_pause.setText(t("resume") if os.path.exists(PAUSE_FLAG) else t("pause"))
+
+    def on_files(self, _p):
+        global THEME, LANG
+        THEME, LANG, _ = settings()
+        if (THEME, LANG) != self.last_theme:
+            self.last_theme = (THEME, LANG)
+            self.app.setStyleSheet(style())
+            self.win.retranslate()
+        if self.win.isVisible():
+            self.win.refresh()
+        self.win.update_pause()
+        self.update_tray()
+
+    def on_connect(self):
+        sock = self.server.nextPendingConnection()
+        if sock:
+            sock.waitForReadyRead(200)
+            sock.close()
+        self.win.present()
+
+    def start_listener(self):
+        if os.environ.get("WAYLAND_DISPLAY") and subprocess.call(["which", "wl-paste"], stdout=subprocess.DEVNULL,
+                                                                  stderr=subprocess.DEVNULL) == 0:
+            self.wl = QProcess()
+            self.wl.finished.connect(lambda *_: QTimer.singleShot(2000, self.start_wl))
+            self.start_wl()
+        else:
+            self.cb = QGuiApplication.clipboard()
+            self.cb.dataChanged.connect(self.on_clip)
+
+    def start_wl(self):
+        self.wl.start("wl-paste", ["--type", "text", "--watch", os.path.abspath(sys.argv[0]), "--add"])
+
+    def on_clip(self):
+        md = self.cb.mimeData()
+        if md is None or not md.hasText():
+            return
+        if bytes(md.data("x-kde-passwordManagerHint")) == b"secret":
+            return
+        add_text(md.text())
+
+
+def main():
+    daemon = "--daemon" in sys.argv
+    app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
+    app.setApplicationName("Light Clip")
+    if os.path.exists(LOGO):
+        app.setWindowIcon(QIcon(LOGO))
+    sock = QLocalSocket()
+    sock.connectToServer(ClipApp.SERVER)
+    if sock.waitForConnected(300):  # already running: just show it
+        if not daemon:
+            sock.write(b"show")
+            sock.waitForBytesWritten(300)
+        return 0
+    keep = ClipApp(app, show=not daemon)  # noqa: F841
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
