@@ -27,7 +27,7 @@ jobs:
 
       - name: Build file manager (KiteFM, file-manager/kitefm)
         run: |
-          pacman -S --noconfirm --needed base-devel rust pkgconf openssl librsvg libxdo \
+          pacman -S --noconfirm --needed base-devel rust pkgconf openssl librsvg xdotool \
             webkit2gtk-4.1 gtk3 libayatana-appindicator \
             gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav
           cd file-manager/kitefm/src-tauri
