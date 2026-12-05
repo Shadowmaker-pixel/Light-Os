@@ -9,6 +9,10 @@ on:
         description: "How many seconds of boot to record"
         required: false
         default: "120"
+      serial:
+        description: "true = write the boot log to the serial port (screen stays black in this mode)"
+        required: false
+        default: "false"
 
 jobs:
   boot-test:
@@ -40,7 +44,7 @@ jobs:
           # keep the journal so the boot can be read afterwards
           mount "${LOOP}p2" /mnt && mount "${LOOP}p1" /mnt/boot 2>/dev/null || true
           # send the whole boot log to the serial port so it can be read below
-          sed -i '/^\s*linux\s/s#$# console=ttyS0,115200 console=tty0 ignore_loglevel systemd.log_target=kmsg systemd.log_level=info#' /mnt/boot/grub/grub.cfg
+          if [ "${{ github.event.inputs.serial }}" = true ]; then sed -i '/^\s*linux\s/s#$# console=ttyS0,115200 console=tty0 ignore_loglevel systemd.log_target=kmsg systemd.log_level=info#' /mnt/boot/grub/grub.cfg; fi
           grep -c "console=ttyS0" /mnt/boot/grub/grub.cfg || true
           sync && umount -R /mnt
           losetup -d "$LOOP"

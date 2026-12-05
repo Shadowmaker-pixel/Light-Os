@@ -207,6 +207,8 @@ fi
 
 progress 70 "Generating fstab"
 genfstab -U /mnt >> /mnt/etc/fstab
+# swap of the live system must not end up in the new fstab (zram is used instead)
+sed -i '/[[:space:]]swap[[:space:]]/d' /mnt/etc/fstab
 
 # login screen theme
 mkdir -p /mnt/usr/share/sddm/themes
@@ -344,7 +346,10 @@ ExecStartPre=/usr/local/bin/lightos-splash-wait
 ExecStart=
 ExecStart=-/usr/bin/plymouth quit --retain-splash
 PLYDROP
-grep -q plymouth /mnt/etc/mkinitcpio.conf || sed -i '/^HOOKS=/ s/\budev\b/udev plymouth/' /mnt/etc/mkinitcpio.conf
+# plymouth hook goes right after udev (busybox initramfs) or systemd (systemd initramfs, the Arch default now);
+# without it the splash only starts after the root switch, late and with a flicker
+grep -q plymouth /mnt/etc/mkinitcpio.conf || sed -i '/^HOOKS=/ s/\b\(udev\|systemd\)\b/& plymouth/' /mnt/etc/mkinitcpio.conf
+grep '^HOOKS=' /mnt/etc/mkinitcpio.conf >&2
 arch-chroot /mnt mkinitcpio -P
 sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 vt.global_cursor_default=0"/' /mnt/etc/default/grub
 sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /mnt/etc/default/grub
