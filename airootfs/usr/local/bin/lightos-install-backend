@@ -162,8 +162,48 @@ if [ $UEFI -eq 1 ]; then
   mount --mkdir "$ESP" /mnt/boot
 fi
 
-progress 15 "Installing system packages (this takes a while)"
-pacstrap -K /mnt "${PACKAGES[@]}"
+# --- package keys + clock: signatures fail ("invalid or not trusted") when the keyring is not ready
+#     yet or the clock is wrong ---
+progress 5 "Preparing package keys"
+timedatectl set-ntp true 2>/dev/null || true
+systemctl start systemd-timesyncd.service 2>/dev/null || true
+for _ in $(seq 1 20); do
+  [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] && break
+  sleep 1
+done
+systemctl start pacman-init.service 2>/dev/null || { pacman-key --init && pacman-key --populate archlinux; }
+refresh_keys() {
+  pacman -Sy --noconfirm --needed archlinux-keyring >&2 || true
+  pacman-key --populate archlinux >&2 || true
+}
+
+# pacstrap with a live counter: "Downloading packages 37/251" and "Installing packages 12/251"
+run_pacstrap() {
+  local total=0 dl=0 line pct
+  set -o pipefail
+  pacstrap -K /mnt "${PACKAGES[@]}" 2>&1 | while IFS= read -r line; do
+    printf '%s\n' "$line" >&2
+    if [[ $line =~ ^Packages\ \(([0-9]+)\) ]]; then
+      total=${BASH_REMATCH[1]}; dl=0
+    elif [ "$total" -gt 0 ] && [[ $line =~ ^[[:space:]]*[^[:space:]]+[[:space:]]+downloading\.\.\.$ ]]; then
+      dl=$((dl + 1)); [ "$dl" -gt "$total" ] && dl=$total
+      pct=$((100 * dl / total))
+      progress $((15 + 30 * dl / total)) "~Downloading packages  $dl / $total  ($pct%)"
+    elif [[ $line =~ ^\([[:space:]]*([0-9]+)/([0-9]+)\)[[:space:]]installing ]]; then
+      local i=${BASH_REMATCH[1]} n=${BASH_REMATCH[2]}
+      progress $((45 + 23 * i / n)) "~Installing packages  $i / $n  ($((100 * i / n))%)"
+    fi
+  done
+  return "${PIPESTATUS[0]}"
+}
+
+progress 15 "Downloading packages"
+if ! run_pacstrap; then
+  echo "pacstrap failed, refreshing the keyring and trying again" >&2
+  progress 15 "Refreshing package keys"
+  refresh_keys
+  run_pacstrap || die "package installation failed (see log above)"
+fi
 
 progress 70 "Generating fstab"
 genfstab -U /mnt >> /mnt/etc/fstab
@@ -386,6 +426,8 @@ rm -f /mnt/etc/sudoers.d/99-aur-build
 rm -rf "/mnt/var/tmp/aur-build-$USERNAME"
 
 progress 95 "Enabling services"
+arch-chroot /mnt systemctl mask systemd-firstboot.service
+arch-chroot /mnt systemd-machine-id-setup || true
 arch-chroot /mnt systemctl enable sddm.service NetworkManager.service systemd-timesyncd.service fstrim.timer
 
 progress 98 "Finishing"

@@ -1346,9 +1346,12 @@ class Installer(QWidget):
                 if pct.isdigit() and "bar" in self.ui:
                     self.ui["bar"].setValue(int(pct))
                     self.ui["pct"].setText(f"{pct}%")
+                quiet = text.startswith("~")  # live counters: show, but do not flood the log
+                text = text.lstrip("~")
                 if "label" in self.ui:
                     self.ui["label"].setText(text)
-                self.log_line(text)
+                if not quiet:
+                    self.log_line(text)
             elif line.strip():
                 self.log_line(line)
 
