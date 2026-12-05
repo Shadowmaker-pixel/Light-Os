@@ -38,8 +38,7 @@ jobs:
           echo "{\"disk\":\"$LOOP\",\"fs\":\"btrfs\",\"zram\":true,\"hostname\":\"lightos\",\"timezone\":\"UTC\",\"locale\":\"en_US.UTF-8\",\"keymap\":\"us\",\"xkb\":\"us\",\"fullname\":\"Test\",\"username\":\"tester\",\"password\":\"testpass\",\"wm\":\"openbox\",\"de\":\"none\",\"shell\":\"tint2-rofi\"}" \
             | lightos-install-backend
           # keep the journal so the boot can be read afterwards
-          mkdir -p /mnt/var/log/journal 2>/dev/null || { mount "${LOOP}p2" /mnt && mkdir -p /mnt/var/log/journal; }
-          umount -R /mnt || true
+          mount "${LOOP}p2" /mnt && mkdir -p /mnt/var/log/journal && sync && umount /mnt
           losetup -d "$LOOP"
 
       - name: Boot and record
@@ -50,8 +49,9 @@ jobs:
           LOOP=$(losetup -fP --show disk.img)
           mkdir -p /mnt/j && mount -o ro,norecovery "${LOOP}p2" /mnt/j 2>/dev/null || mount -o ro "${LOOP}p2" /mnt/j
           ls /mnt/j/var/log/journal || true
-          journalctl -D /mnt/j/var/log/journal -o short-monotonic --no-pager 2>&1 \
-            | grep -iE "plymouth|sddm|xorg|greeter|display-manager|Reached target|Started|Failed|lightos" | cut -c1-200 | head -150
+          journalctl -D /mnt/j/var/log/journal -o short-monotonic --no-pager 2>&1 | cut -c1-210 > /tmp/journal.txt
+          wc -l /tmp/journal.txt
+          grep -iE "plymouth|sddm|xorg|greeter|display-manager|Reached target|Failed|lightos|splash|drm|fb0|qxl|bochs|segfault|core dump" /tmp/journal.txt | head -160
           umount /mnt/j; losetup -d "$LOOP"
 
       - name: Per-second look at the screen (brightness, yellow logo pixels, colour)
