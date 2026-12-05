@@ -1,9 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Files
+GenericName=File Manager
 Comment=Light OS file manager
-Exec=lightos-files %U
-Icon=system-file-manager
+Exec=lightos-files %f
+Icon=kitefm
 Terminal=false
-Categories=System;FileTools;FileManager;
+Categories=System;FileTools;FileManager;Utility;
 MimeType=inode/directory;
+StartupWMClass=kitefm
+Keywords=files;folders;explorer;

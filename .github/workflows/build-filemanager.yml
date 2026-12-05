@@ -1,0 +1,32 @@
+name: Build file manager
+
+# Manual only: Actions tab -> "Build file manager" -> "Run workflow".
+# Compiles KiteFM on Arch (same libraries as the installed system) and uploads the binary,
+# so you can check that it builds without building the whole ISO.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install build tools
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git rust pkgconf openssl librsvg libxdo \
+            webkit2gtk-4.1 gtk3 libayatana-appindicator \
+            gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav
+
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          cd file-manager/kitefm/src-tauri
+          cargo build --release --features tauri/custom-protocol
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kitefm
+          path: file-manager/kitefm/src-tauri/target/release/kitefm
+          if-no-files-found: error

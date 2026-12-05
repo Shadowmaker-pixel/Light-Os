@@ -1,0 +1,46 @@
+app-id: dev.ripvault.kitefm
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+branch: stable
+# GNOME 50 is based on Freedesktop SDK 25.08, so use that Rust extension branch.
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: kitefm
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --socket=pulseaudio
+  # A file manager needs to read/write files outside its sandboxed app data.
+  - --filesystem=host
+  # Needed for flatpak-spawn --host to call host lsblk/udisksctl/sudo.
+  - --talk-name=org.freedesktop.Flatpak
+  # UDisks2 system-bus access for drive mounting.
+  - --system-talk-name=org.freedesktop.UDisks2
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/kitefm/cargo-home
+    RUSTUP_HOME: /usr/lib/sdk/rust-stable
+
+modules:
+  - name: kitefm
+    buildsystem: simple
+    build-commands:
+      - cargo build --release --manifest-path=src-tauri/Cargo.toml --features tauri/custom-protocol
+      - install -Dm755 src-tauri/target/release/kitefm /app/bin/kitefm
+      - install -Dm644 dev.ripvault.kitefm.desktop /app/share/applications/dev.ripvault.kitefm.desktop
+      - install -Dm644 dev.ripvault.kitefm.metainfo.xml /app/share/metainfo/dev.ripvault.kitefm.metainfo.xml
+      - install -Dm644 src-tauri/icons/icon.png /app/share/icons/hicolor/512x512/apps/dev.ripvault.kitefm.png
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/dev.ripvault.kitefm.png
+    sources:
+      - type: dir
+        path: ../.flatpak-source
+      - type: file
+        path: dev.ripvault.kitefm.desktop
+      - type: file
+        path: dev.ripvault.kitefm.metainfo.xml

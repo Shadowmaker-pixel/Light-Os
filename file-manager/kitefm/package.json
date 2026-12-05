@@ -1,0 +1,17 @@
+{
+  "name": "kitefm",
+  "version": "0.1.19",
+  "private": true,
+  "scripts": {
+    "dev": "bash ./dev.sh",
+    "build": "bash ./build-release.sh",
+    "build:appimage": "bash ./build-appimage.sh",
+    "build:flatpak": "bash ./build-flatpak.sh",
+    "build:linux": "bash ./build-linux-packages.sh all",
+    "tauri": "tauri",
+    "build:appimage:raw": "tauri build --verbose --bundles appimage"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

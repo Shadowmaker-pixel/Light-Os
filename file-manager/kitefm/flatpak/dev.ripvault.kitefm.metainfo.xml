@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.ripvault.kitefm</id>
+  <name>KiteFM</name>
+  <summary>Fast, modern file manager</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Proprietary</project_license>
+  <developer id="dev.ripvault">
+    <name>RipVault</name>
+  </developer>
+  <description>
+    <p>KiteFM is a fast, Rust-powered file manager with a modern interface.</p>
+    <p>It includes grid and list views, multi-selection, file operations, previews,
+    and support for mounted and unmounted disk partitions.</p>
+  </description>
+  <launchable type="desktop-id">dev.ripvault.kitefm.desktop</launchable>
+  <url type="homepage">https://rip-tools.lima-city.ch/</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.19" date="2026-11-27"/>
+    <release version="0.1.18" date="2026-11-27"/>
+  </releases>
+</component>

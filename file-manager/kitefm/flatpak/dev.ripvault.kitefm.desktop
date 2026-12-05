@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KiteFM
+GenericName=File Manager
+Comment=Fast, modern file manager
+Exec=kitefm %U
+Icon=dev.ripvault.kitefm
+Terminal=false
+Categories=System;FileTools;Utility;
+MimeType=inode/directory;
+StartupWMClass=kitefm
+Keywords=files;folders;explorer;file manager;

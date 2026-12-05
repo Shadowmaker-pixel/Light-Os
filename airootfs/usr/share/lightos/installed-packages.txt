@@ -106,3 +106,13 @@ ffmpeg
 fuse2
 wl-clipboard
 dex
+webkit2gtk-4.1
+gtk3
+libayatana-appindicator
+gstreamer
+gst-plugins-base
+gst-plugins-good
+gst-plugins-bad
+gst-libav
+udisks2
+polkit

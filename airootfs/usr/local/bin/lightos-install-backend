@@ -186,17 +186,28 @@ chmod -R a+rX /mnt/usr/share/backgrounds
 install -Dm644 /usr/share/lightos/lightos-tools.desktop /mnt/usr/share/applications/lightos-tools.desktop
 install -Dm644 /usr/share/lightos/logo.png /mnt/usr/share/icons/hicolor/512x512/apps/lightos-tools.png
 
-# Light OS file manager is the default everywhere; the stock ones are removed.
-# Without the AppImage in the ISO the stock file manager stays (never leave the system without one).
-if [ -f /usr/share/lightos/files/LightFiles.AppImage ]; then
-  install -Dm755 /usr/share/lightos/files/LightFiles.AppImage /mnt/opt/lightos-files/LightFiles.AppImage
+# KiteFM (the Light OS file manager) is the default everywhere; the stock ones are removed.
+# Built into the ISO from file-manager/kitefm (binary) or file-manager/*.AppImage.
+# Without either the stock file manager stays (never leave the system without one).
+FILES_SRC=/usr/share/lightos/files
+FM_OK=0
+if [ -f "$FILES_SRC/kitefm" ]; then
+  install -Dm755 "$FILES_SRC/kitefm" /mnt/usr/local/bin/kitefm
+  [ -f "$FILES_SRC/kitefm.png" ] && install -Dm644 "$FILES_SRC/kitefm.png" /mnt/usr/share/icons/hicolor/512x512/apps/kitefm.png
+  ln -sf kitefm /mnt/usr/local/bin/lightos-files
+  FM_OK=1
+elif [ -f "$FILES_SRC/LightFiles.AppImage" ]; then
+  install -Dm755 "$FILES_SRC/LightFiles.AppImage" /mnt/opt/lightos-files/LightFiles.AppImage
   ln -sf /opt/lightos-files/LightFiles.AppImage /mnt/usr/local/bin/lightos-files
+  FM_OK=1
+fi
+if [ "$FM_OK" = 1 ]; then
   install -Dm644 /usr/share/lightos/lightos-files.desktop /mnt/usr/share/applications/lightos-files.desktop
   mkdir -p /mnt/etc/xdg
   printf '[Default Applications]\ninode/directory=lightos-files.desktop\n' > /mnt/etc/xdg/mimeapps.list
   OLD_FM=(dolphin nautilus thunar nemo caja pcmanfm pcmanfm-qt cosmic-files krusader)
-  # the LXDE shell uses pcmanfm as its desktop manager
   for fm in "${OLD_FM[@]}"; do
+    # the LXDE shell uses pcmanfm as its desktop manager
     [ "$fm" = pcmanfm ] && [ "$SHELL_CHOICE" = lxde ] && continue
     if arch-chroot /mnt pacman -Qq "$fm" >/dev/null 2>&1; then
       arch-chroot /mnt pacman -Rdd --noconfirm "$fm" || echo "WARNING: could not remove $fm" >&2
