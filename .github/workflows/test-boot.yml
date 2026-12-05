@@ -9,6 +9,10 @@ on:
         description: "How many seconds of boot to record"
         required: false
         default: "120"
+      extra_cmdline:
+        description: "extra kernel parameters for the test, e.g. plymouth.enable=0"
+        required: false
+        default: ""
       serial:
         description: "true = write the boot log to the serial port (screen stays black in this mode)"
         required: false
@@ -58,6 +62,9 @@ jobs:
           # send the whole boot log to the serial port so it can be read below
           if [ "${{ github.event.inputs.serial }}" = true ]; then sed -i '/^\s*linux\s/s#$# console=ttyS0,115200 console=tty0 ignore_loglevel systemd.log_target=kmsg systemd.log_level=info#' /mnt/boot/grub/grub.cfg; fi
           grep -c "console=ttyS0" /mnt/boot/grub/grub.cfg || true
+          if [ -n "${{ github.event.inputs.extra_cmdline }}" ]; then
+            sed -i '/^\s*linux\s/s#$# ${{ github.event.inputs.extra_cmdline }}#' /mnt/boot/grub/grub.cfg
+          fi
           sync && umount -R /mnt
           losetup -d "$LOOP"
 
