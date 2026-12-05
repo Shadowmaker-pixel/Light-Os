@@ -38,21 +38,21 @@ jobs:
           echo "{\"disk\":\"$LOOP\",\"fs\":\"btrfs\",\"zram\":true,\"hostname\":\"lightos\",\"timezone\":\"UTC\",\"locale\":\"en_US.UTF-8\",\"keymap\":\"us\",\"xkb\":\"us\",\"fullname\":\"Test\",\"username\":\"tester\",\"password\":\"testpass\",\"wm\":\"openbox\",\"de\":\"none\",\"shell\":\"tint2-rofi\"}" \
             | lightos-install-backend
           # keep the journal so the boot can be read afterwards
-          mount "${LOOP}p2" /mnt && mkdir -p /mnt/var/log/journal && sync && umount /mnt
+          mount "${LOOP}p2" /mnt && mount "${LOOP}p1" /mnt/boot 2>/dev/null || true
+          # send the whole boot log to the serial port so it can be read below
+          sed -i '/^\s*linux /s#$# console=ttyS0,115200 systemd.journald.forward_to_console=1 systemd.journald.max_level_console=info#' /mnt/boot/grub/grub.cfg
+          grep -c "console=ttyS0" /mnt/boot/grub/grub.cfg
+          sync && umount -R /mnt
           losetup -d "$LOOP"
 
       - name: Boot and record
         run: python tools/boot-capture.py disk.img boot-frames "${{ github.event.inputs.seconds }}"
 
-      - name: Journal of the boot (plymouth, sddm, X)
+      - name: Boot log (serial console)
         run: |
-          LOOP=$(losetup -fP --show disk.img)
-          mkdir -p /mnt/j && mount -o ro,norecovery "${LOOP}p2" /mnt/j 2>/dev/null || mount -o ro "${LOOP}p2" /mnt/j
-          ls /mnt/j/var/log/journal || true
-          journalctl -D /mnt/j/var/log/journal -o short-monotonic --no-pager 2>&1 | cut -c1-210 > /tmp/journal.txt
-          wc -l /tmp/journal.txt
-          grep -iE "plymouth|sddm|xorg|greeter|display-manager|Reached target|Failed|lightos|splash|drm|fb0|qxl|bochs|segfault|core dump" /tmp/journal.txt | head -160
-          umount /mnt/j; losetup -d "$LOOP"
+          wc -l boot-frames/serial.log
+          sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' boot-frames/serial.log | tr -d '\r' \
+            | grep -iE "plymouth|sddm|xorg|greeter|display-manager|Reached target|Failed|lightos|splash|drm|fb0|qxl|bochs|segfault|core dump|login" | cut -c1-200 | head -120
 
       - name: Per-second look at the screen (brightness, yellow logo pixels, colour)
         run: |
