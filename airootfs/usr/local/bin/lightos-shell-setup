@@ -69,7 +69,8 @@ case "$WM/$SHELL_ID" in
                pipewire pipewire-pulse pipewire-alsa wireplumber pwvucontrol wl-clipboard cliphist \
                noto-fonts noto-fonts-cjk noto-fonts-emoji trash-cli jq bat ripgrep hyprpicker xdg-user-dirs \
                brightnessctl grim; do
-      sudo pacman -S --needed --noconfirm "$pkg" >/dev/null 2>&1 || echo "WARN: package $pkg not installed" >&2
+      sudo pacman -S --needed --noconfirm "$pkg" >/dev/null 2>&1 \
+        || paru -S --needed --noconfirm --skipreview "$pkg" >/dev/null 2>&1 || echo "WARN: package $pkg not installed" >&2
     done
     xdg-user-dirs-update 2>/dev/null || true
     git clone --depth 1 https://github.com/caelestia-dots/caelestia "$HOME/.local/share/caelestia"
