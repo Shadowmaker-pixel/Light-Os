@@ -29,6 +29,7 @@ FULLNAME=$(get fullname)
 WM=$(get wm)
 DE=$(get de)
 SHELL_CHOICE=$(get shell)
+GPU=$(get gpu)
 
 # --- validate everything that ends up inside chroot commands ---
 [[ "$DISK" =~ ^/dev/[a-zA-Z0-9]+$ ]] && [ -b "$DISK" ] || die "invalid disk: $DISK"
@@ -41,6 +42,7 @@ SHELL_CHOICE=$(get shell)
 [[ "$XKB" =~ ^[A-Za-z0-9_-]+$ ]] || die "invalid x11 layout"
 [[ "$FS" =~ ^(ext4|btrfs|xfs)$ ]] || die "invalid filesystem"
 [[ "$ZRAM" =~ ^(true|false)$ ]] || die "invalid zram setting"
+[[ "$GPU" =~ ^(amd|nvidia|intel)$ ]] || GPU=intel
 [[ "$FULLNAME" =~ ^[^[:cntrl:]:]{0,64}$ ]] || die "invalid full name"
 
 # desktop environment (mandatory) -> packages + the session name SDDM should preselect
@@ -118,6 +120,11 @@ mapfile -t PACKAGES < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' "$PKGLIST" | grep
 case "$SIMPLE" in true|false|"") ;; *) die "invalid simple flag" ;; esac
 # Simple Use: Flatpak and the software center come with the base install, Steam is added afterwards (needs multilib)
 if [ "$SIMPLE" = true ]; then PACKAGES+=(flatpak gnome-software); fi
+case "$GPU" in
+  amd)    PACKAGES+=(mesa vulkan-radeon libva-mesa-driver) ;;
+  intel)  PACKAGES+=(mesa vulkan-intel intel-media-driver) ;;
+  nvidia) PACKAGES+=(nvidia-open nvidia-utils nvidia-settings libva-nvidia-driver) ;;
+esac
 PACKAGES+=("${DE_PKGS[@]}" "${WM_PKGS[@]}" "${SHELL_PKGS[@]}")
 
 if [ -d /sys/firmware/efi/efivars ]; then UEFI=1; else UEFI=0; fi
@@ -353,6 +360,12 @@ grep -q plymouth /mnt/etc/mkinitcpio.conf || sed -i '/^HOOKS=/ s/\b\(udev\|syste
 grep '^HOOKS=' /mnt/etc/mkinitcpio.conf >&2
 arch-chroot /mnt mkinitcpio -P
 sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 vt.global_cursor_default=0"/' /mnt/etc/default/grub
+if [ "$GPU" = nvidia ]; then
+  # Wayland (Hyprland, KDE) needs kernel modesetting on NVIDIA
+  sed -i 's/^\(GRUB_CMDLINE_LINUX_DEFAULT="[^"]*\)"/\1 nvidia_drm.modeset=1 nvidia_drm.fbdev=1"/' /mnt/etc/default/grub
+  mkdir -p /mnt/etc/modprobe.d
+  echo "options nvidia_drm modeset=1 fbdev=1" > /mnt/etc/modprobe.d/nvidia.conf
+fi
 sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /mnt/etc/default/grub
 echo 'GRUB_GFXPAYLOAD_LINUX=keep' >> /mnt/etc/default/grub
 grep -q '^GRUB_TIMEOUT_STYLE' /mnt/etc/default/grub && sed -i 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/' /mnt/etc/default/grub \
@@ -362,13 +375,11 @@ if [ "$SIMPLE" = true ]; then
   progress 84 "Installing Steam"
   # Steam is 32-bit: enable multilib in the new system and pick the 32-bit graphics driver for this machine
   sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /mnt/etc/pacman.conf
-  GPU=$(lspci 2>/dev/null | grep -Ei 'vga|3d|display' || true)
   LIB32=(lib32-mesa lib32-vulkan-icd-loader)
   case "$GPU" in
-    *AMD*|*ATI*|*Radeon*) LIB32+=(lib32-vulkan-radeon) ;;
-    *Intel*)              LIB32+=(lib32-vulkan-intel) ;;
-    *NVIDIA*|*Nvidia*)    LIB32+=(lib32-vulkan-nouveau) ;;
-    *)                    LIB32+=(lib32-vulkan-swrast) ;;
+    amd)    LIB32+=(lib32-vulkan-radeon) ;;
+    intel)  LIB32+=(lib32-vulkan-intel) ;;
+    nvidia) LIB32+=(lib32-nvidia-utils) ;;
   esac
   if ! arch-chroot /mnt bash -c "pacman -Sy --noconfirm && pacman -S --noconfirm --needed ${LIB32[*]} steam ttf-liberation"; then
     echo "WARNING: Steam could not be installed; continuing without it" >&2

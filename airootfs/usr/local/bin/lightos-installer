@@ -163,6 +163,7 @@ TEXT = {
             "Window Manager",
             "Shell",
             "Benutzer",
+            "Grafik",
             "Installieren"
         ],
         "installing_note": "Installation",
@@ -221,6 +222,16 @@ TEXT = {
         "mode_erase": "Ganze Festplatte verwenden",
         "mode_erase_d": "Alle Daten darauf werden gelöscht.",
         "no_disk": "Kein installierbares Laufwerk gefunden.",
+        "gpu_title": "Grafikkarte",
+        "gpu_lead": "Welche Grafik steckt in diesem Computer? Danach richtet sich der Treiber.",
+        "gpu_amd": "AMD Radeon",
+        "gpu_amd_d": "Open-Source-Treiber (Mesa, Vulkan). Für Radeon und AMD-Prozessorgrafik.",
+        "gpu_nvidia": "NVIDIA GeForce",
+        "gpu_nvidia_d": "Offener NVIDIA-Treiber (ab GTX 16 / RTX). Ältere Karten brauchen später einen anderen Treiber.",
+        "gpu_intel": "Intel",
+        "gpu_intel_d": "Open-Source-Treiber (Mesa, Vulkan). Für Intel HD, UHD, Iris und Arc.",
+        "gpu_detected": "Erkannt: {name}",
+        "r_gpu": "Grafik",
         "s6_title": "Zusammenfassung",
         "s6_lead": "Stimmt alles?",
         "r_language": "Sprache",
@@ -289,6 +300,7 @@ TEXT = {
             "Window manager",
             "Shell",
             "User",
+            "Graphics",
             "Install"
         ],
         "installing_note": "Installation",
@@ -347,6 +359,16 @@ TEXT = {
         "mode_erase": "Use the whole drive",
         "mode_erase_d": "All data on it will be erased.",
         "no_disk": "No installable drive found.",
+        "gpu_title": "Graphics card",
+        "gpu_lead": "Which graphics does this computer have? The driver depends on it.",
+        "gpu_amd": "AMD Radeon",
+        "gpu_amd_d": "Open-source driver (Mesa, Vulkan). For Radeon and AMD integrated graphics.",
+        "gpu_nvidia": "NVIDIA GeForce",
+        "gpu_nvidia_d": "Open NVIDIA driver (GTX 16 series / RTX and newer). Older cards need a different driver later.",
+        "gpu_intel": "Intel",
+        "gpu_intel_d": "Open-source driver (Mesa, Vulkan). For Intel HD, UHD, Iris and Arc.",
+        "gpu_detected": "Detected: {name}",
+        "r_gpu": "Graphics",
         "s6_title": "Summary",
         "s6_lead": "Everything correct?",
         "r_language": "Language",
@@ -721,6 +743,27 @@ def button(text, kind, slot):
 
 
 # ---------------------------------------------------------------- main window
+def detect_gpu():
+    """(amd|nvidia|intel, name) guessed from lspci; falls back to intel."""
+    try:
+        out = subprocess.run(["lspci", "-nn"], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return "intel", ""
+    found = []
+    for line in out.splitlines():
+        if re.search(r"VGA compatible|3D controller|Display controller", line):
+            name = line.split(": ", 1)[-1]
+            low = line.lower()
+            gid = "nvidia" if "nvidia" in low else "amd" if ("amd" in low or "ati" in low or "radeon" in low) else "intel" if "intel" in low else None
+            if gid:
+                found.append((gid, name))
+    for want in ("nvidia", "amd", "intel"):
+        for gid, name in found:
+            if gid == want:
+                return gid, name
+    return "intel", ""
+
+
 class Installer(QWidget):
     def __init__(self):
         super().__init__()
@@ -733,7 +776,7 @@ class Installer(QWidget):
             "language": "Deutsch", "timezone": tz, "keyboard": "de",
             "net": "wifi", "de": "xfce", "shell": "", "wm": "none",
             "fullname": "", "username": "", "password": "", "password2": "", "hostname": "lightos",
-            "disk": None, "fs": "btrfs", "simple": False,
+            "disk": None, "fs": "btrfs", "simple": False, "gpu": detect_gpu()[0],
         }
         self.step = 0
         self.render_id = 0
@@ -773,7 +816,7 @@ class Installer(QWidget):
         return self.cfg["de"] == "none"
 
     def total(self):
-        return 9 if self.has_wm_steps() else 7
+        return 10 if self.has_wm_steps() else 8
 
     def pos(self, step):
         """Number shown to the user (window manager and shell are skipped with a desktop)."""
@@ -828,7 +871,7 @@ class Installer(QWidget):
         sl.setContentsMargins(px(22), px(13), px(22), 0)
         sl.setSpacing(px(5))
         self.segs = []
-        for _ in range(9):
+        for _ in range(10):
             s = QFrame()
             s.setObjectName("seg")
             s.setFixedHeight(px(3))
@@ -880,13 +923,13 @@ class Installer(QWidget):
         pos = self.pos(self.step)
         for i, sg in enumerate(self.segs):
             sg.setVisible(i < total)
-            sg.setProperty("done", i < pos if self.step <= 8 else True)
+            sg.setProperty("done", i < pos if self.step <= 9 else True)
             sg.style().unpolish(sg)
             sg.style().polish(sg)
-        if self.step <= 8:
+        if self.step <= 9:
             self.stepcount.setText(f"{pos:02d} / {total:02d}")
         else:
-            self.stepcount.setText(self.t("installing_note" if self.step == 9 else "done_note").upper())
+            self.stepcount.setText(self.t("installing_note" if self.step == 10 else "done_note").upper())
 
     def render(self):
         self.render_id += 1
@@ -895,7 +938,7 @@ class Installer(QWidget):
         self.ui = {}
         self.err = None
         getattr(self, f"step_{self.step}")()
-        if self.step in (1, 2, 3, 4, 5, 6, 7):
+        if self.step in (1, 2, 3, 4, 5, 6, 7, 8):
             self.err = mklabel("", "err")
             self.body.addWidget(self.err)
         self.body.addStretch(1)
@@ -1222,8 +1265,26 @@ class Installer(QWidget):
         self.body.addWidget(OptionCard("▤", self.t("mode_erase"), self.t("mode_erase_d"), selected=True))
         self.nav()
 
-    # ---------- step 6: summary ----------
+    # ---------- step 8: graphics card ----------
     def step_8(self):
+        self.head(9, self.t("gpu_title"), self.t("gpu_lead"))
+        guess, name = detect_gpu()
+        if name:
+            self.body.addWidget(mklabel(self.t("gpu_detected", name=name), "helper"))
+        for gid, icon in (("amd", "A"), ("nvidia", "N"), ("intel", "I")):
+            card = OptionCard(icon, self.t("gpu_" + gid), self.t("gpu_" + gid + "_d"), selected=self.cfg["gpu"] == gid)
+            card.clicked.connect(lambda _=False, g=gid: self.set_gpu(g))
+            self.body.addWidget(card)
+        self.nav(validate=False)
+
+    def set_gpu(self, gid):
+        self.cfg["gpu"] = gid
+        keep = self.scroll.verticalScrollBar().value()
+        self.render()
+        self.scroll.verticalScrollBar().setValue(keep)
+
+    # ---------- step 6: summary ----------
+    def step_9(self):
         self.head(8, self.t("s6_title"), self.t("s6_lead"))
         c = self.cfg
         simple = OptionCard("✦", self.t("simple_t"), self.t("simple_d"), selected=c["simple"], check=True)
@@ -1249,12 +1310,13 @@ class Installer(QWidget):
             (self.t("r_de"), self.de_label(), None),
             *(((self.t("r_wm"), wm_name, None), (self.t("r_shell"), self.shell_label(), None))
               if self.has_wm_steps() else ()),
+            (self.t("r_gpu"), self.t("gpu_" + c["gpu"]), None),
             (self.t("r_user"), c["username"], None),
             (self.t("r_host"), c["hostname"], None),
             (self.t("r_disk"), (c["disk"] or ""), None),
             *(((self.t("r_simple"), self.t("simple_t"), None),) if c["simple"] else ()),
         ]))
-        self.set_footer(f"LIGHT OS · {self.t('steps')[8]}", lambda: self.go(7),
+        self.set_footer(f"LIGHT OS · {self.t('steps')[9]}", lambda: self.go(8),
                         self.t("install_btn"), self.start_install)
 
     def toggle_simple(self):
@@ -1264,7 +1326,7 @@ class Installer(QWidget):
         self.scroll.verticalScrollBar().setValue(keep)
 
     # ---------- step 7: installing ----------
-    def step_9(self):
+    def step_10(self):
         u = self.ui
         u["eyebrow"] = spaced(mklabel(self.t("s7_eyebrow").upper(), "eyebrow", wrap=False), px(1.4))
         u["title"] = mklabel(self.t("s7_title"), "h1")
@@ -1315,7 +1377,7 @@ class Installer(QWidget):
         return {
             "disk": c["disk"], "fs": "btrfs", "simple": bool(c["simple"]), "zram": True, "hostname": c["hostname"],
             "timezone": c["timezone"], "locale": locale, "keymap": kb[3], "xkb": kb[4],
-            "fullname": c["fullname"].strip(), "username": c["username"],
+            "fullname": c["fullname"].strip(), "username": c["username"], "gpu": c["gpu"],
             "password": c["password"], "wm": c["wm"] if c["de"] == "none" else "none", "de": c["de"], "shell": c["shell"] if c["de"] == "none" else "",
         }
 
@@ -1323,7 +1385,7 @@ class Installer(QWidget):
         self.installing = True
         self.failed = False
         self.buf = ""
-        self.go(9)
+        self.go(10)
         payload = json.dumps(self.config()).encode()
         self.proc = QProcess(self)
         self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
@@ -1361,7 +1423,7 @@ class Installer(QWidget):
             self.log_line(self.buf)
             self.buf = ""
         if code == 0:
-            QTimer.singleShot(650, lambda: self.go(10))
+            QTimer.singleShot(650, lambda: self.go(11))
             return
         self.failed = True
         u = self.ui
@@ -1369,10 +1431,10 @@ class Installer(QWidget):
             u["eyebrow"].setText(self.t("fail_eyebrow").upper())
             u["title"].setText(self.t("fail_title"))
             u["lead"].setText(self.t("fail_lead", code=code))
-        self.set_footer(f"LIGHT OS · {self.t('installing_note')}", lambda: self.go(8))
+        self.set_footer(f"LIGHT OS · {self.t('installing_note')}", lambda: self.go(9))
 
     # ---------- step 8: done ----------
-    def step_10(self):
+    def step_11(self):
         self.body.addWidget(spaced(mklabel(self.t("s8_eyebrow").upper(), "eyebrow", wrap=False), px(1.4)))
         mark = mklabel("✓", "success", wrap=False)
         mark.setFixedSize(px(48), px(48))
