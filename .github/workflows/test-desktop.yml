@@ -97,6 +97,24 @@ jobs:
           if [ -n "${{ github.event.inputs.extra_cmdline }}" ]; then
             sed -i '/^\s*linux\s/s#$# ${{ github.event.inputs.extra_cmdline }}#' /mnt/boot/grub/grub.cfg
           fi
+          cat > /mnt/usr/local/bin/test-diag <<'DIAG'
+#!/bin/sh
+sleep 50
+{
+echo "== processes"; ps -eo user,pid,etime,args | grep -iE "hypr|quickshell|qs |caelestia|plasma|kwin|fish|foot|waybar" | grep -v grep | cut -c1-200
+echo "== runtime dir"; ls -la /run/user/1000 /run/user/1000/hypr 2>&1 | head -30
+for d in /run/user/1000/hypr/*/; do echo "== hyprland log $d"; tail -60 "${d}hyprland.log" 2>&1 | cut -c1-220; done
+for d in /run/user/1000/hypr/*/; do sig=$(basename "$d"); echo "== hyprctl $sig"; for c in "monitors" "layers" "clients" "version"; do echo "-- $c"; su tester -c "XDG_RUNTIME_DIR=/run/user/1000 HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl $c" 2>&1 | head -40; done; done
+echo "== caelestia cli"; su tester -c "XDG_RUNTIME_DIR=/run/user/1000 caelestia shell -s" 2>&1 | head -20
+echo "== user journal (errors)"; journalctl -D /var/log/journal --no-pager -o short-monotonic _UID=1000 2>&1 | grep -iE "quickshell|caelestia|hypr|qs\[|fish|error|fail|crash|abort" | cut -c1-240 | head -80
+echo "== hypr config"; ls -la /home/tester/.config/hypr /home/tester/.config/caelestia 2>&1 | head -40
+} > /var/log/test-diag.txt 2>&1
+sync
+DIAG
+          chmod +x /mnt/usr/local/bin/test-diag
+          printf '[Unit]\nDescription=test diag\n[Service]\nType=simple\nExecStart=/usr/local/bin/test-diag\n[Install]\nWantedBy=multi-user.target\n' > /mnt/etc/systemd/system/test-diag.service
+          mkdir -p /mnt/etc/systemd/system/multi-user.target.wants
+          ln -sf /etc/systemd/system/test-diag.service /mnt/etc/systemd/system/multi-user.target.wants/test-diag.service
           sync && umount -R /mnt
           losetup -d "$LOOP"
 
@@ -123,6 +141,7 @@ jobs:
           journalctl -D $J -o short-monotonic --no-pager 2>&1 | tail -25 | cut -c1-220
           journalctl -D $J --list-boots --no-pager 2>&1 | tail -3
           echo "--- /var/log"; ls -la /mnt/j/var/log | head -20
+          echo "=========== DIAG"; cat /mnt/j/var/log/test-diag.txt 2>&1 | head -300
           echo "--- coredumps"
           ls /mnt/j/var/lib/systemd/coredump 2>&1 | head
           umount /mnt/j; losetup -d "$LOOP"
