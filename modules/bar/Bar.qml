@@ -1,50 +1,40 @@
 import QtQuick
-import Quickshell
 import "../../config"
 
-PanelWindow {
-    id: bar
-    required property var modelData
-    screen: modelData
+Item {
+    id: root
+    required property var screen
 
-    anchors {
-        top: true
-        left: true
-        right: true
+    Workspaces {
+        screen: root.screen
+        anchors.top: parent.top
+        anchors.topMargin: 16
+        anchors.horizontalCenter: parent.horizontalCenter
     }
-    margins {
-        top: Theme.margin
-        left: Theme.margin
-        right: Theme.margin
-    }
-    implicitHeight: Theme.barHeight
-    color: "transparent"
 
-    Rectangle {
-        anchors.fill: parent
-        radius: Theme.radius
-        color: Theme.background
+    Column {
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 16
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 12
 
-        Workspaces {
-            screen: bar.modelData
-            anchors.left: parent.left
-            anchors.leftMargin: 6
-            anchors.verticalCenter: parent.verticalCenter
-        }
+        Clock { anchors.horizontalCenter: parent.horizontalCenter }
 
-        Clock {
-            anchors.centerIn: parent
-        }
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 34
+            height: status.implicitHeight + 20
+            radius: width / 2
+            color: Theme.surface
 
-        Row {
-            anchors.right: parent.right
-            anchors.rightMargin: 6
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-
-            Network {}
-            Audio {}
-            Battery {}
+            Column {
+                id: status
+                anchors.centerIn: parent
+                spacing: 10
+                Audio { anchors.horizontalCenter: parent.horizontalCenter }
+                Network { anchors.horizontalCenter: parent.horizontalCenter }
+                Battery { anchors.horizontalCenter: parent.horizontalCenter }
+            }
         }
     }
 }

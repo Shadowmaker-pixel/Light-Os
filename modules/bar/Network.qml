@@ -2,9 +2,10 @@ import QtQuick
 import Quickshell.Io
 import "../../components"
 
-Pill {
+Icon {
     id: root
-    property string status: "…"
+    property string status: "Offline"
+    text: status === "LAN" ? "lan" : status === "Offline" ? "wifi_off" : "wifi"
 
     Process {
         id: proc
@@ -29,8 +30,5 @@ Pill {
         running: true
         repeat: true
         onTriggered: proc.running = true
-    }
-    Label {
-        text: root.status
     }
 }

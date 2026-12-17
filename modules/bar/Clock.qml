@@ -3,16 +3,28 @@ import Quickshell
 import "../../config"
 import "../../components"
 
-Pill {
+Column {
+    spacing: 0
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
     }
-    Label {
-        text: Qt.formatDateTime(clock.date, "HH:mm")
+    Icon {
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: "calendar_month"
+        color: Theme.accent
+        bottomPadding: 4
     }
     Label {
-        text: Qt.formatDateTime(clock.date, "ddd, d. MMM")
-        color: Theme.muted
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: Qt.formatDateTime(clock.date, "HH")
+        color: Theme.accent
+        font.pixelSize: 15
+    }
+    Label {
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: Qt.formatDateTime(clock.date, "mm")
+        color: Theme.accent
+        font.pixelSize: 15
     }
 }
