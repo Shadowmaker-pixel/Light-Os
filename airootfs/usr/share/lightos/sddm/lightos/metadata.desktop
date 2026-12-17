@@ -1,9 +1,0 @@
-[SddmGreeterTheme]
-Name=Light OS
-Description=Light OS login screen
-Author=Light OS
-Version=1.0
-Type=sddm-theme
-MainScript=Main.qml
-ConfigFile=theme.conf
-QtVersion=6
